@@ -56,6 +56,10 @@
   .terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
   .terms button { padding: 9px 0; background: var(--bg); color: var(--text); font-size: 14px; }
   .terms button.on { background: var(--accent); color: var(--accent-text); }
+  .label { font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; outline: none; }
+  input:focus { border-color: var(--accent); }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
   footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--card);
@@ -106,9 +110,9 @@ function card(m, i) {
   if (m.x) return `<section class="card">
     <div class="row"><div><div class="name">${esc(m.n && m.n !== title ? m.n : 'Компьютер')}</div>
       <div class="code">${esc(m.c)}</div></div><span class="chip bad">Ключ отменён</span></div>
-    <div class="sub" style="margin-top:12px">Ключ для этого компьютера отменён поставщиком. Чтобы получить новый — попросите продление.</div>
+    <div class="sub" style="margin-top:12px">Ключ для этого компьютера отменён поставщиком. Чтобы получить новый — выберите срок и нажмите «Активировать».</div>
     <div id="renew-${i}"></div>
-    <button class="btn" data-renew="${i}">Попросить новый ключ</button></section>`;
+    <button class="btn" data-renew="${i}">Получить новый ключ</button></section>`;
   const left = Math.round((until - today) / DAY) + 1;          // ключ действует включительно
   const kind = left <= 0 ? 'bad' : left <= 14 ? 'warn' : 'ok';
   const chip = left <= 0 ? 'Срок закончился' : left <= 14 ? 'Скоро закончится' : 'Активна';
@@ -131,46 +135,94 @@ function card(m, i) {
   </section>`;
 }
 
+const TERMS = [[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год']];
+const termChips = (sel) => `<div class="terms">${TERMS.map(([n, t]) =>
+  `<button data-m="${n}" class="${n === sel ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const untilText = m => { const d = new Date(); d.setMonth(d.getMonth() + m); return ru(d); };
+
+// Название в ссылке на бота: cp1251 (1 байт на русскую букву) -> base64url; лимит ссылки — 31 байт.
+const UZ = { 'ў': 'у', 'Ў': 'У', 'қ': 'к', 'Қ': 'К', 'ғ': 'г', 'Ғ': 'Г', 'ҳ': 'х', 'Ҳ': 'Х', 'ʻ': "'", 'ʼ': "'", '‘': "'", '’': "'", '«': '"', '»': '"' };
+function nameBytes(s) {
+  const out = [];
+  for (let ch of s) { ch = UZ[ch] || ch; const c = ch.codePointAt(0);
+    out.push(c < 128 ? c : c >= 0x410 && c <= 0x44F ? c - 0x410 + 0xC0 : c === 0x401 ? 0xA8 : c === 0x451 ? 0xB8 : c === 0x2116 ? 0xB9 : 0x3F); }
+  return out;
+}
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function addCard(open) {
+  return `<section class="card" id="add">
+    <div class="row"><div class="name">➕ Добавить компьютер</div></div>
+    <div id="addBody" style="${open ? '' : 'display:none'}">
+      <div class="label">Код компьютера — из окна активации программы</div>
+      <input id="code" placeholder="ABCD-EFGH-IJKL-MNOP" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div class="label">Название (фирма, магазин)</div>
+      <input id="nm" placeholder="Например: Ромашка" maxlength="40" autocomplete="off">
+      <div class="label">Срок</div>${termChips(12)}
+      <div class="sub" id="addNote">Ключ будет действовать до ${untilText(12)} включительно.</div>
+      <button class="btn" id="addGo" disabled>Активировать</button>
+    </div>
+    ${open ? '' : '<button class="btn soft" id="addOpen">Добавить компьютер</button>'}
+  </section>`;
+}
+
 function render() {
   const app = document.getElementById('app');
-  const d = DATA = readData();
-  if (!d || !d.m || !d.m.length) {
-    app.innerHTML = `<div class="empty"><div style="font-size:40px">🔑</div>
-      <p>Откройте кабинет кнопкой <b>«🔑 Кабинет»</b> слева от поля ввода в чате с ботом.</p>
-      <p>Если кнопки нет — отправьте боту код компьютера из окна активации программы.</p></div>`;
-    return;
-  }
+  const d = DATA = readData() || { m: [], b: '' };
   title = d.n || '';
+  const has = d.m && d.m.length;
   app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · лицензия</div>
-      <h1>${esc(d.n || 'Мой кабинет')}</h1></header>
-    ${d.m.map(card).join('')}
-    <footer>Данные на ${esc(d.t || '')}. Чтобы обновить — закройте и снова откройте «🔑 Кабинет».</footer>`;
+      <h1>${esc(has ? (d.n || 'Мой кабинет') : 'Получить ключ')}</h1></header>
+    ${has ? d.m.map(card).join('') : '<div class="sub" style="margin:0 4px 12px">Введите код компьютера из окна активации программы, название и срок — ключ придёт в чат сразу.</div>'}
+    ${addCard(!has)}
+    ${has ? `<footer>Данные на ${esc(d.t || '')}. Чтобы обновить — закройте и снова откройте «🔑 Кабинет».</footer>` : ''}`;
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(d.m[b.dataset.copy].k));
   app.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renew(d, +b.dataset.renew, b));
+  bindAdd();
+}
+
+function bindAdd() {
+  const open = document.getElementById('addOpen');
+  if (open) open.onclick = () => { document.getElementById('addBody').style.display = ''; open.remove();
+    document.getElementById('code').focus(); };
+  const box = document.getElementById('add'), code = document.getElementById('code'), nm = document.getElementById('nm');
+  const go = document.getElementById('addGo'), note = document.getElementById('addNote');
+  let months = 12;
+  const check = () => {
+    const raw = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    code.value = raw.match(/.{1,4}/g)?.join('-') || '';
+    const okCode = /^[A-Z2-7]{16}$/.test(raw), name = nm.value.trim(), nb = nameBytes(name).length;
+    go.disabled = !(okCode && name && nb <= 31);
+    note.textContent = raw && !okCode ? 'Код — 16 символов: буквы A–Z и цифры 2–7.'
+      : nb > 31 ? 'Название слишком длинное для кнопки — сократите или отправьте боту сообщением «КОД Название».'
+      : `Ключ будет действовать до ${untilText(months)} включительно.`;
+    return raw;
+  };
+  code.oninput = check; nm.oninput = check;
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { months = +b.dataset.m;
+    box.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); check(); });
+  go.onclick = () => { const raw = check(); if (go.disabled) return;
+    toBot(`a-${raw}-${String(months).padStart(2, '0')}-${b64url(nameBytes(nm.value.trim()))}`); };
 }
 
 function renew(d, i, btn) {
   const box = document.getElementById('renew-' + i);
-  if (box.dataset.open) { send(d.m[i].c, +box.dataset.months || 12); return; }
+  if (box.dataset.open) { toBot(`renew-${d.m[i].c.replace(/-/g, '')}-${+box.dataset.months || 12}`); return; }
   box.dataset.open = 1; box.dataset.months = 12;
-  box.innerHTML = `<div class="sub" style="margin-top:14px">На какой срок продлить?</div><div class="terms">
-    ${[[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год']].map(([n, t]) =>
-      `<button data-m="${n}" class="${n === 12 ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="sub" style="margin-top:14px">На какой срок?</div>${termChips(12)}`;
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     box.dataset.months = b.dataset.m;
     box.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b));
   });
-  btn.textContent = 'Отправить заявку'; btn.classList.remove('soft');
+  btn.textContent = 'Активировать'; btn.classList.remove('soft');
 }
 
-function send(code, months) {
+// Действие уходит боту ссылкой t.me/бот?start=…; бот покажет итог с кнопкой «Активировать» (потом — «Оплатить»).
+function toBot(start) {
   const inTelegram = tg && tg.platform && tg.platform !== 'unknown';
   if (!inTelegram) { toast('Откройте кабинет кнопкой «🔑 Кабинет» в чате с ботом'); return; }
-  // Открыто кнопкой внизу чата (старый вариант): у таких окон initData пустой, работает sendData.
-  if (tg.initData === '') { tg.sendData(JSON.stringify({ a: 'renew', c: code, m: months })); return; }
-  // Открыто кнопкой меню «🔑 Кабинет»: заявка уходит боту командой /start renew-КОД-МЕСЯЦЫ.
   const bot = (DATA && DATA.b) || 'get_key_order_bot';
-  tg.openTelegramLink(`https://t.me/${bot}?start=renew-${code.replace(/-/g, '')}-${months}`);
+  tg.openTelegramLink(`https://t.me/${bot}?start=${start}`);
   tg.close();
 }
 
