@@ -99,7 +99,7 @@ async function copy(text) {
   toast('Ключ скопирован');
 }
 
-let title = '';
+let title = '', DATA = null;
 function card(m, i) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const until = parseISO(m.u), from = m.f ? parseISO(m.f) : new Date(until - 365 * DAY);
@@ -127,10 +127,10 @@ function card(m, i) {
 
 function render() {
   const app = document.getElementById('app');
-  const d = readData();
+  const d = DATA = readData();
   if (!d || !d.m || !d.m.length) {
     app.innerHTML = `<div class="empty"><div style="font-size:40px">🔑</div>
-      <p>Откройте кабинет кнопкой <b>«Мой кабинет»</b> в чате с ботом.</p>
+      <p>Откройте кабинет кнопкой <b>«🔑 Кабинет»</b> слева от поля ввода в чате с ботом.</p>
       <p>Если кнопки нет — отправьте боту код компьютера из окна активации программы.</p></div>`;
     return;
   }
@@ -138,7 +138,7 @@ function render() {
   app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · лицензия</div>
       <h1>${esc(d.n || 'Мой кабинет')}</h1></header>
     ${d.m.map(card).join('')}
-    <footer>Данные на ${esc(d.t || '')}. Чтобы обновить — снова нажмите «Мой кабинет».</footer>`;
+    <footer>Данные на ${esc(d.t || '')}. Чтобы обновить — закройте и снова откройте «🔑 Кабинет».</footer>`;
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(d.m[b.dataset.copy].k));
   app.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renew(d, +b.dataset.renew, b));
 }
@@ -158,11 +158,14 @@ function renew(d, i, btn) {
 }
 
 function send(code, months) {
-  const payload = JSON.stringify({ a: 'renew', c: code, m: months });
-  if (tg && tg.initData !== undefined && tg.sendData) {
-    try { tg.sendData(payload); return; } catch (e) { /* открыто не из кнопки клавиатуры */ }
-  }
-  toast('Откройте кабинет кнопкой «Мой кабинет» внизу чата');
+  const inTelegram = tg && tg.platform && tg.platform !== 'unknown';
+  if (!inTelegram) { toast('Откройте кабинет кнопкой «🔑 Кабинет» в чате с ботом'); return; }
+  // Открыто кнопкой внизу чата (старый вариант): у таких окон initData пустой, работает sendData.
+  if (tg.initData === '') { tg.sendData(JSON.stringify({ a: 'renew', c: code, m: months })); return; }
+  // Открыто кнопкой меню «🔑 Кабинет»: заявка уходит боту командой /start renew-КОД-МЕСЯЦЫ.
+  const bot = (DATA && DATA.b) || 'get_key_order_bot';
+  tg.openTelegramLink(`https://t.me/${bot}?start=renew-${code.replace(/-/g, '')}-${months}`);
+  tg.close();
 }
 
 render();
