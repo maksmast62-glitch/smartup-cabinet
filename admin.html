@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Админка — выдача ключей</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #F4F6FA);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #FFFFFF));
+    --text: var(--tg-theme-text-color, #1F2430);
+    --muted: var(--tg-theme-hint-color, #6B7280);
+    --accent: var(--tg-theme-button-color, #2563EB);
+    --accent-text: var(--tg-theme-button-text-color, #FFFFFF);
+    --line: color-mix(in srgb, var(--muted) 22%, transparent);
+    --soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --ok: #17753F; --ok-bg: color-mix(in srgb, #17753F 14%, transparent);
+    --warn: #A86500; --warn-bg: color-mix(in srgb, #E0A100 18%, transparent);
+    --bad: #C0362C; --bad-bg: color-mix(in srgb, #C0362C 14%, transparent);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 14px 12px 32px; }
+  header { padding: 4px 4px 12px; }
+  .eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: 22px; margin: 2px 0 0; font-weight: 650; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat { background: var(--card); border-radius: 12px; padding: 10px; border: 0; text-align: left; color: var(--text);
+    font: inherit; cursor: pointer; }
+  .stat b { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .stat.warn b { color: var(--warn); } .stat.bad b { color: var(--bad); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 9px 0; border: 0; border-radius: 10px; background: var(--card); color: var(--text);
+    font: inherit; font-weight: 600; cursor: pointer; }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; }
+  .chips button { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--bg); color: var(--text);
+    font: inherit; font-size: 13px; cursor: pointer; }
+  .chips button.on { background: var(--accent); color: var(--accent-text); }
+  .list { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .item { padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:last-child { border-bottom: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); font-size: 12.5px; }
+  .meta { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.ok { color: var(--ok); background: var(--ok-bg); } .chip.warn { color: var(--warn); background: var(--warn-bg); }
+  .chip.bad { color: var(--bad); background: var(--bad-bg); }
+  .more { margin-top: 10px; display: none; } .item.open .more { display: block; }
+  .hist { margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; }
+  .hist li { display: flex; justify-content: space-between; padding: 4px 0; color: var(--muted); }
+  .label { font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .btn { width: 100%; margin-top: 12px; border: 0; border-radius: 10px; padding: 11px; background: var(--accent);
+    color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .45; }
+  .tg { font-size: 11px; color: var(--accent); margin-left: 6px; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+<main id="app"><div class="empty">Загрузка…</div></main>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const DAY = 86400000;
+const TERMS = [[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год'], [24, '2 года']];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtCode = c => c.match(/.{4}/g).join('-');
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const ru = d => d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const today = (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
+const daysLeft = iso => Math.round((parseISO(iso) - today) / DAY) + 1;   // ключ действует включительно
+const kindOf = n => n <= 0 ? 'bad' : n <= 14 ? 'warn' : 'ok';
+let D = null, state = { tab: 'keys', filter: 'all', q: '', months: 12 };
+
+async function load() {
+  const p = new URLSearchParams(location.hash.slice(1)).get('a');
+  if (!p) return null;
+  const b64 = p.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return JSON.parse(await new Response(stream).text());
+}
+
+// строки журнала -> по одной записи на компьютер (последний ключ + история)
+function group(rows) {
+  const by = new Map();
+  for (const [issued, name, code, until, how] of rows) {
+    const g = by.get(code) || { code, h: [] };
+    g.h.push({ issued, until, how, name });
+    Object.assign(g, { name: name || g.name, until, issued, how });
+    by.set(code, g);
+  }
+  return [...by.values()].map(g => ({ ...g, left: daysLeft(g.until) }));
+}
+
+function act(code, months, what) {
+  const label = TERMS.find(t => t[0] === months)[1];
+  const go = () => {
+    if (!tg || !tg.platform || tg.platform === 'unknown') { alert('Откройте админку из Telegram'); return; }
+    tg.openTelegramLink(`https://t.me/${D.b}?start=k-${code}-${months}`);
+    tg.close();
+  };
+  const text = `${what} на ${label}?`;
+  if (tg && tg.showConfirm && tg.platform !== 'unknown') tg.showConfirm(text, ok => ok && go()); else if (confirm(text)) go();
+}
+
+function stats(items) {
+  const soon = items.filter(i => i.left > 0 && i.left <= 14).length, bad = items.filter(i => i.left <= 0).length;
+  return `<div class="stats">
+    <button class="stat" data-f="all"><b>${items.length}</b><span>компьютеров</span></button>
+    <button class="stat" data-f="ok"><b>${items.length - soon - bad}</b><span>активны</span></button>
+    <button class="stat warn" data-f="soon"><b>${soon}</b><span>≤ 14 дней</span></button>
+    <button class="stat bad" data-f="bad"><b>${bad}</b><span>истекли</span></button></div>`;
+}
+
+function keysView(items) {
+  const linked = new Set(D.c.flatMap(c => c[2]));
+  let list = items.filter(i => state.filter === 'all' || (state.filter === 'ok' && i.left > 14) ||
+    (state.filter === 'soon' && i.left > 0 && i.left <= 14) || (state.filter === 'bad' && i.left <= 0));
+  const q = state.q.trim().toLowerCase(), qc = q.replace(/[-\s]/g, '').toUpperCase();
+  if (q) list = list.filter(i => (i.name || '').toLowerCase().includes(q) || (qc && i.code.includes(qc)));
+  list.sort(state.filter === 'all' ? (a, b) => a.left - b.left : (a, b) => a.left - b.left);
+  const chips = [['all', 'Все'], ['soon', 'Скоро истекают'], ['bad', 'Истекли'], ['ok', 'Активны']]
+    .map(([f, t]) => `<button data-f="${f}" class="${state.filter === f ? 'on' : ''}">${t}</button>`).join('');
+  const rows = list.map(i => {
+    const k = kindOf(i.left);
+    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>до ${esc(ru(parseISO(h.until)))}</span></li>`).join('');
+    return `<div class="item" data-code="${i.code}">
+      <div class="row"><div style="min-width:0"><div class="name">${esc(i.name || 'Без названия')}${linked.has(i.code) ? '<span class="tg">● в боте</span>' : ''}</div>
+        <div class="code">${fmtCode(i.code)}</div></div>
+        <div class="meta"><span class="chip ${k}">${i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}</div></div></div>
+      <div class="more"><div class="label">История выдач</div><ul class="hist">${hist}</ul>
+        <div class="label">Продлить (новый ключ от сегодня)</div>
+        <div class="chips">${TERMS.map(([n, t]) => `<button data-renew="${n}">${t}</button>`).join('')}</div></div>
+    </div>`;
+  }).join('');
+  return `<div class="card" style="padding:10px"><input id="q" placeholder="Поиск: клиент или код" value="${esc(state.q)}">
+      <div class="chips">${chips}</div></div>
+    <div class="list">${rows || '<div class="empty">Ничего не найдено</div>'}</div>`;
+}
+
+function newView(items) {
+  return `<div class="card">
+    <div class="label" style="margin-top:0">Код компьютера клиента</div>
+    <input id="code" placeholder="ABCD-EFGH-IJKL-MNOP" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="note" id="codeNote">Код показывается клиенту в окне активации программы.</div>
+    <div class="label">Срок</div>
+    <div class="chips">${TERMS.map(([n, t]) => `<button data-m="${n}" class="${n === state.months ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <button class="btn" id="issue" disabled>Выдать ключ</button>
+    <div class="note">Ключ придёт в чат с ботом. Если код новый — бот спросит название клиента.
+      Своя дата окончания — отправьте код боту сообщением и выберите «Своя дата».</div></div>`;
+}
+
+function clientsView() {
+  if (!D.c.length) return '<div class="card empty">К боту пока не подключился ни один клиент.<br>Клиент отправляет боту код компьютера — вам приходит запрос на привязку.</div>';
+  const byCode = new Map(group(D.r).map(i => [i.code, i]));
+  return `<div class="list">${D.c.map(([name, user, codes]) => `<div class="item" style="cursor:default">
+      <div class="name">${esc(name || 'Без имени')}${user ? ` <span class="code">@${esc(user)}</span>` : ''}</div>
+      ${codes.map(c => { const i = byCode.get(c); return `<div class="row" style="margin-top:6px"><span class="code">${fmtCode(c)}</span>
+        ${i ? `<span class="chip ${kindOf(i.left)}">${i.left > 0 ? 'до ' + ru(parseISO(i.until)) : 'истёк'}</span>` : '<span class="chip warn">ключа нет</span>'}</div>`; }).join('')}
+    </div>`).join('')}</div>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!D) { app.innerHTML = '<div class="empty"><div style="font-size:40px">🛠</div><p>Откройте админку кнопкой «🛠 Админка» в чате с ботом.</p></div>'; return; }
+  const items = group(D.r);
+  const tabs = [['keys', 'Ключи'], ['new', 'Новый ключ'], ['clients', `Клиенты · ${D.c.length}`]]
+    .map(([t, l]) => `<button data-tab="${t}" class="${state.tab === t ? 'on' : ''}">${l}</button>`).join('');
+  app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · админка</div><h1>Ключи и клиенты</h1></header>
+    ${stats(items)}<div class="tabs">${tabs}</div>
+    ${state.tab === 'keys' ? keysView(items) : state.tab === 'new' ? newView(items) : clientsView()}
+    <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>`;
+  bind(items);
+}
+
+function bind(items) {
+  const $ = s => document.querySelectorAll(s);
+  $('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  $('[data-f]').forEach(b => b.onclick = () => { state.filter = b.dataset.f; state.tab = 'keys'; render(); });
+  const q = document.getElementById('q');
+  if (q) q.oninput = () => { state.q = q.value; const pos = q.selectionStart; render();
+    const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('.item[data-code]').forEach(el => el.onclick = e => {
+    const r = e.target.closest('[data-renew]');
+    if (r) { const i = items.find(x => x.code === el.dataset.code);
+      act(i.code, +r.dataset.renew, `Продлить ${i.name || fmtCode(i.code)}`); return; }
+    el.classList.toggle('open');
+  });
+  $('[data-m]').forEach(b => b.onclick = () => { state.months = +b.dataset.m;
+    $('[data-m]').forEach(x => x.classList.toggle('on', x === b)); });
+  const code = document.getElementById('code');
+  if (code) code.oninput = () => {
+    const raw = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    code.value = raw.match(/.{1,4}/g)?.join('-') || '';
+    const okCode = /^[A-Z2-7]{16}$/.test(raw), known = items.find(i => i.code === raw);
+    document.getElementById('issue').disabled = !okCode;
+    document.getElementById('codeNote').innerHTML = !raw ? 'Код показывается клиенту в окне активации программы.'
+      : !okCode ? 'Нужно 16 символов: буквы A–Z и цифры 2–7.'
+      : known ? `Уже есть в журнале: <b>${esc(known.name || '—')}</b>, ключ до ${ru(parseISO(known.until))}.`
+      : 'Новый компьютер — бот спросит название клиента.';
+    document.getElementById('issue').onclick = () => act(raw, state.months,
+      known ? `Выдать ключ для ${known.name || fmtCode(raw)}` : `Выдать ключ для ${fmtCode(raw)}`);
+  };
+}
+
+load().then(d => { D = d; render(); }).catch(e => {
+  document.getElementById('app').innerHTML = `<div class="empty">Не удалось прочитать данные: ${esc(e.message)}.<br>Закройте и снова откройте «🛠 Админка».</div>`;
+});
+</script>
+</body>
+</html>
