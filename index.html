@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Заказы Smartup — лицензия</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-secondary-bg-color, #F4F6FA);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #FFFFFF));
+    --text: var(--tg-theme-text-color, #1F2430);
+    --muted: var(--tg-theme-hint-color, #6B7280);
+    --accent: var(--tg-theme-button-color, #2563EB);
+    --accent-text: var(--tg-theme-button-text-color, #FFFFFF);
+    --line: color-mix(in srgb, var(--muted) 22%, transparent);
+    --ok: #17753F; --ok-bg: color-mix(in srgb, #17753F 14%, transparent);
+    --warn: #A86500; --warn-bg: color-mix(in srgb, #E0A100 18%, transparent);
+    --bad: #C0362C; --bad-bg: color-mix(in srgb, #C0362C 14%, transparent);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px 14px 28px; }
+  header { padding: 6px 4px 14px; }
+  .eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: 22px; margin: 2px 0 0; font-weight: 650; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .name { font-weight: 600; font-size: 16px; }
+  .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); font-size: 13px; }
+  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.ok { color: var(--ok); background: var(--ok-bg); }
+  .chip.warn { color: var(--warn); background: var(--warn-bg); }
+  .chip.bad { color: var(--bad); background: var(--bad-bg); }
+  .until { margin: 14px 0 6px; display: flex; align-items: baseline; gap: 8px; }
+  .until b { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .until span { color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); }
+  .bar i.warn { background: #E0A100; } .bar i.bad { background: var(--bad); }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 500; list-style: none; padding: 4px 0; }
+  summary::-webkit-details-marker { display: none; }
+  .key { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all;
+    background: var(--bg); border-radius: 8px; padding: 10px; margin: 8px 0; user-select: all; }
+  .hist { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .hist li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .hist li:last-child { border: 0; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 11px 14px; cursor: pointer; }
+  .btn { background: var(--accent); color: var(--accent-text); font-weight: 600; width: 100%; margin-top: 14px; }
+  .btn.soft { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+  .btn-sm { padding: 7px 12px; font-size: 13px; background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent); font-weight: 600; }
+  .terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .terms button { padding: 9px 0; background: var(--bg); color: var(--text); font-size: 14px; }
+  .terms button.on { background: var(--accent); color: var(--accent-text); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--card);
+    padding: 8px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.on { opacity: .92; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+function readData() {
+  try {
+    const h = location.hash.slice(1);
+    const p = new URLSearchParams(h).get('d');
+    if (!p) return null;
+    const b64 = p.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  } catch (e) { return null; }
+}
+
+const DAY = 86400000;
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const ru = d => d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function plural(n, a, b, c) { n = Math.abs(n) % 100; const n1 = n % 10;
+  return n > 10 && n < 20 ? c : n1 > 1 && n1 < 5 ? b : n1 === 1 ? a : c; }
+
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 1600); }
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove(); }
+  tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success');
+  toast('Ключ скопирован');
+}
+
+let title = '';
+function card(m, i) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const until = parseISO(m.u), from = m.f ? parseISO(m.f) : new Date(until - 365 * DAY);
+  const left = Math.round((until - today) / DAY) + 1;          // ключ действует включительно
+  const kind = left <= 0 ? 'bad' : left <= 14 ? 'warn' : 'ok';
+  const chip = left <= 0 ? 'Срок закончился' : left <= 14 ? 'Скоро закончится' : 'Активна';
+  const pct = Math.max(0, Math.min(100, left / Math.max(1, (until - from) / DAY + 1) * 100));
+  const hist = (m.h || []).slice().reverse().map(h =>
+    `<li><span>Выдан ${esc(h[0])}</span><span>до ${esc(h[1])}</span></li>`).join('');
+  return `<section class="card">
+    <div class="row"><div><div class="name">${esc(m.n && m.n !== title ? m.n : 'Компьютер')}</div>
+      <div class="code">${esc(m.c)}</div></div><span class="chip ${kind}">${chip}</span></div>
+    <div class="until"><b>${left > 0 ? left : 0}</b><span>${left > 0 ? plural(left, 'день остался', 'дня осталось', 'дней осталось') : 'дней'} · до ${ru(until)}</span></div>
+    <div class="bar"><i class="${kind}" style="width:${pct}%"></i></div>
+    <div class="sub">Лицензия действует до ${ru(until)} включительно.</div>
+    <details><summary>Ключ активации</summary>
+      <div class="key">${esc(m.k)}</div>
+      <button class="btn-sm" data-copy="${i}">Скопировать ключ</button>
+    </details>
+    ${hist ? `<details><summary>История (${m.h.length})</summary><ul class="hist">${hist}</ul></details>` : ''}
+    <div id="renew-${i}"></div>
+    <button class="btn ${kind === 'ok' ? 'soft' : ''}" data-renew="${i}">Продлить</button>
+  </section>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const d = readData();
+  if (!d || !d.m || !d.m.length) {
+    app.innerHTML = `<div class="empty"><div style="font-size:40px">🔑</div>
+      <p>Откройте кабинет кнопкой <b>«Мой кабинет»</b> в чате с ботом.</p>
+      <p>Если кнопки нет — отправьте боту код компьютера из окна активации программы.</p></div>`;
+    return;
+  }
+  title = d.n || '';
+  app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · лицензия</div>
+      <h1>${esc(d.n || 'Мой кабинет')}</h1></header>
+    ${d.m.map(card).join('')}
+    <footer>Данные на ${esc(d.t || '')}. Чтобы обновить — снова нажмите «Мой кабинет».</footer>`;
+  app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(d.m[b.dataset.copy].k));
+  app.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renew(d, +b.dataset.renew, b));
+}
+
+function renew(d, i, btn) {
+  const box = document.getElementById('renew-' + i);
+  if (box.dataset.open) { send(d.m[i].c, +box.dataset.months || 12); return; }
+  box.dataset.open = 1; box.dataset.months = 12;
+  box.innerHTML = `<div class="sub" style="margin-top:14px">На какой срок продлить?</div><div class="terms">
+    ${[[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год']].map(([n, t]) =>
+      `<button data-m="${n}" class="${n === 12 ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    box.dataset.months = b.dataset.m;
+    box.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  btn.textContent = 'Отправить заявку'; btn.classList.remove('soft');
+}
+
+function send(code, months) {
+  const payload = JSON.stringify({ a: 'renew', c: code, m: months });
+  if (tg && tg.initData !== undefined && tg.sendData) {
+    try { tg.sendData(payload); return; } catch (e) { /* открыто не из кнопки клавиатуры */ }
+  }
+  toast('Откройте кабинет кнопкой «Мой кабинет» внизу чата');
+}
+
+render();
+window.addEventListener('hashchange', render);
+</script>
+</body>
+</html>
