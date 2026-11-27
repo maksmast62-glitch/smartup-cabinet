@@ -191,7 +191,9 @@ function render() {
   app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · админка</div><h1>Ключи и клиенты</h1></header>
     ${stats(items)}<div class="tabs">${tabs}</div>
     ${state.tab === 'keys' ? keysView(items) : state.tab === 'new' ? newView(items) : clientsView()}
-    <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>`;
+    <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>
+    <!-- 🧪 ВРЕМЕННО, для тестов: убрать перед релизом -->
+    <button class="btn danger" id="reset" style="margin-top:18px">🧪 Сбросить всё (для тестов)</button>`;
   bind(items);
 }
 
@@ -210,6 +212,8 @@ function bind(items) {
       confirmGo(`Отменить ключ ${i.name || fmtCode(i.code)} до ${ru(parseISO(i.until))}?`, `x-${i.code}`); return; }
     el.classList.toggle('open');
   });
+  const rs = document.getElementById('reset');
+  if (rs) rs.onclick = () => confirmGo('Сбросить журнал и всех клиентов? Бот ещё раз спросит, отменять ли ключи.', 'reset');
   $('[data-unlink]').forEach(b => b.onclick = () => {
     const [chat, code] = b.dataset.unlink.split('-');
     confirmGo(`Отвязать компьютер ${fmtCode(code)} от этого клиента?`, `u-${chat}-${code}`);
