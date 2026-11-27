@@ -62,6 +62,8 @@
     color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
   .btn:disabled { opacity: .45; }
   .tg { font-size: 11px; color: var(--accent); margin-left: 6px; }
+  .btn.danger { background: var(--bad-bg); color: var(--bad); }
+  .unlink { border: 0; background: none; color: var(--bad); font: inherit; font-size: 12px; cursor: pointer; margin-left: 6px; }
   .empty { text-align: center; color: var(--muted); padding: 28px 12px; }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
@@ -96,23 +98,28 @@ async function load() {
 // строки журнала -> по одной записи на компьютер (последний ключ + история)
 function group(rows) {
   const by = new Map();
-  for (const [issued, name, code, until, how] of rows) {
-    const g = by.get(code) || { code, h: [] };
-    g.h.push({ issued, until, how, name });
-    Object.assign(g, { name: name || g.name, until, issued, how });
+  for (const [issued, name, code, until, how, x] of rows) {
+    const g = by.get(code) || { code, h: [], active: false };
+    g.h.push({ issued, until, how, name, x: !!x });
+    g.name = name || g.name;
+    if (!x) Object.assign(g, { until, issued, how, active: true });
+    else if (!g.active) g.until = until;
     by.set(code, g);
   }
-  return [...by.values()].map(g => ({ ...g, left: daysLeft(g.until) }));
+  return [...by.values()].map(g => ({ ...g, cancelled: !g.active, left: g.active ? daysLeft(g.until) : 0 }));
 }
 
 function act(code, months, what) {
   const label = TERMS.find(t => t[0] === months)[1];
+  confirmGo(`${what} на ${label}?`, `k-${code}-${months}`);
+}
+
+function confirmGo(text, start) {
   const go = () => {
     if (!tg || !tg.platform || tg.platform === 'unknown') { alert('Откройте админку из Telegram'); return; }
-    tg.openTelegramLink(`https://t.me/${D.b}?start=k-${code}-${months}`);
+    tg.openTelegramLink(`https://t.me/${D.b}?start=${start}`);
     tg.close();
   };
-  const text = `${what} на ${label}?`;
   if (tg && tg.showConfirm && tg.platform !== 'unknown') tg.showConfirm(text, ok => ok && go()); else if (confirm(text)) go();
 }
 
@@ -122,7 +129,7 @@ function stats(items) {
     <button class="stat" data-f="all"><b>${items.length}</b><span>компьютеров</span></button>
     <button class="stat" data-f="ok"><b>${items.length - soon - bad}</b><span>активны</span></button>
     <button class="stat warn" data-f="soon"><b>${soon}</b><span>≤ 14 дней</span></button>
-    <button class="stat bad" data-f="bad"><b>${bad}</b><span>истекли</span></button></div>`;
+    <button class="stat bad" data-f="bad"><b>${bad}</b><span>истекли / отменены</span></button></div>`;
 }
 
 function keysView(items) {
@@ -136,14 +143,15 @@ function keysView(items) {
     .map(([f, t]) => `<button data-f="${f}" class="${state.filter === f ? 'on' : ''}">${t}</button>`).join('');
   const rows = list.map(i => {
     const k = kindOf(i.left);
-    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>до ${esc(ru(parseISO(h.until)))}</span></li>`).join('');
+    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>${h.x ? '<s>' : ''}до ${esc(ru(parseISO(h.until)))}${h.x ? '</s> отменён' : ''}</span></li>`).join('');
     return `<div class="item" data-code="${i.code}">
       <div class="row"><div style="min-width:0"><div class="name">${esc(i.name || 'Без названия')}${linked.has(i.code) ? '<span class="tg">● в боте</span>' : ''}</div>
         <div class="code">${fmtCode(i.code)}</div></div>
-        <div class="meta"><span class="chip ${k}">${i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}</div></div></div>
+        <div class="meta"><span class="chip ${k}">${i.cancelled ? 'отменён' : i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}</div></div></div>
       <div class="more"><div class="label">История выдач</div><ul class="hist">${hist}</ul>
         <div class="label">Продлить (новый ключ от сегодня)</div>
-        <div class="chips">${TERMS.map(([n, t]) => `<button data-renew="${n}">${t}</button>`).join('')}</div></div>
+        <div class="chips">${TERMS.map(([n, t]) => `<button data-renew="${n}">${t}</button>`).join('')}</div>
+        ${i.cancelled ? '' : `<button class="btn danger" data-cancel="1">Отменить ключ до ${ru(parseISO(i.until))}</button>`}</div>
     </div>`;
   }).join('');
   return `<div class="card" style="padding:10px"><input id="q" placeholder="Поиск: клиент или код" value="${esc(state.q)}">
@@ -166,10 +174,11 @@ function newView(items) {
 function clientsView() {
   if (!D.c.length) return '<div class="card empty">К боту пока не подключился ни один клиент.<br>Клиент отправляет боту код компьютера — вам приходит запрос на привязку.</div>';
   const byCode = new Map(group(D.r).map(i => [i.code, i]));
-  return `<div class="list">${D.c.map(([name, user, codes]) => `<div class="item" style="cursor:default">
+  return `<div class="list">${D.c.map(([name, user, codes, chat]) => `<div class="item" style="cursor:default">
       <div class="name">${esc(name || 'Без имени')}${user ? ` <span class="code">@${esc(user)}</span>` : ''}</div>
       ${codes.map(c => { const i = byCode.get(c); return `<div class="row" style="margin-top:6px"><span class="code">${fmtCode(c)}</span>
-        ${i ? `<span class="chip ${kindOf(i.left)}">${i.left > 0 ? 'до ' + ru(parseISO(i.until)) : 'истёк'}</span>` : '<span class="chip warn">ключа нет</span>'}</div>`; }).join('')}
+        <span>${i ? `<span class="chip ${kindOf(i.left)}">${i.cancelled ? 'отменён' : i.left > 0 ? 'до ' + ru(parseISO(i.until)) : 'истёк'}</span>` : '<span class="chip warn">ключа нет</span>'}
+        <button class="unlink" data-unlink="${chat}-${c}">Отвязать</button></span></div>`; }).join('')}
     </div>`).join('')}</div>`;
 }
 
@@ -195,9 +204,15 @@ function bind(items) {
     const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
   $('.item[data-code]').forEach(el => el.onclick = e => {
     const r = e.target.closest('[data-renew]');
-    if (r) { const i = items.find(x => x.code === el.dataset.code);
-      act(i.code, +r.dataset.renew, `Продлить ${i.name || fmtCode(i.code)}`); return; }
+    const i = items.find(x => x.code === el.dataset.code);
+    if (r) { act(i.code, +r.dataset.renew, `Продлить ${i.name || fmtCode(i.code)}`); return; }
+    if (e.target.closest('[data-cancel]')) {
+      confirmGo(`Отменить ключ ${i.name || fmtCode(i.code)} до ${ru(parseISO(i.until))}?`, `x-${i.code}`); return; }
     el.classList.toggle('open');
+  });
+  $('[data-unlink]').forEach(b => b.onclick = () => {
+    const [chat, code] = b.dataset.unlink.split('-');
+    confirmGo(`Отвязать компьютер ${fmtCode(code)} от этого клиента?`, `u-${chat}-${code}`);
   });
   $('[data-m]').forEach(b => b.onclick = () => { state.months = +b.dataset.m;
     $('[data-m]').forEach(x => x.classList.toggle('on', x === b)); });
