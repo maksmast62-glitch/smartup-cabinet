@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="logo-192.png">
 <title>Админка — выдача ключей</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -24,6 +26,7 @@
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 14px 12px 32px; }
   header { padding: 4px 4px 12px; }
+  .eyebrow img { width: 18px; height: 18px; border-radius: 5px; vertical-align: -4px; margin-right: 6px; }
   .eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   h1 { font-size: 22px; margin: 2px 0 0; font-weight: 650; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
@@ -188,7 +191,7 @@ function render() {
   const items = group(D.r);
   const tabs = [['keys', 'Ключи'], ['new', 'Новый ключ'], ['clients', `Клиенты · ${D.c.length}`]]
     .map(([t, l]) => `<button data-tab="${t}" class="${state.tab === t ? 'on' : ''}">${l}</button>`).join('');
-  app.innerHTML = `<header><div class="eyebrow">Zakazko · админка</div><h1>Ключи и клиенты</h1></header>
+  app.innerHTML = `<header><div class="eyebrow"><img src="logo-192.png" alt="">Zakazko · админка</div><h1>Ключи и клиенты</h1></header>
     ${stats(items)}<div class="tabs">${tabs}</div>
     ${state.tab === 'keys' ? keysView(items) : state.tab === 'new' ? newView(items) : clientsView()}
     <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>
