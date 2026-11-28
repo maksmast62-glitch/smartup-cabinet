@@ -188,7 +188,7 @@ function render() {
   const items = group(D.r);
   const tabs = [['keys', 'Ключи'], ['new', 'Новый ключ'], ['clients', `Клиенты · ${D.c.length}`]]
     .map(([t, l]) => `<button data-tab="${t}" class="${state.tab === t ? 'on' : ''}">${l}</button>`).join('');
-  app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · админка</div><h1>Ключи и клиенты</h1></header>
+  app.innerHTML = `<header><div class="eyebrow">Zakazko · админка</div><h1>Ключи и клиенты</h1></header>
     ${stats(items)}<div class="tabs">${tabs}</div>
     ${state.tab === 'keys' ? keysView(items) : state.tab === 'new' ? newView(items) : clientsView()}
     <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Заказы Smartup — лицензия</title>
+<title>Zakazko — лицензия</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -135,7 +135,7 @@ function card(m, i) {
   </section>`;
 }
 
-const DOWNLOAD = 'https://github.com/maksmast62-glitch/smartup-cabinet/releases/latest/download/Zakazy-Smartup.exe';
+const DOWNLOAD = 'https://github.com/maksmast62-glitch/smartup-cabinet/releases/latest/download/Zakazko.exe';
 const TERMS = [[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год']];
 const termChips = (sel) => `<div class="terms">${TERMS.map(([n, t]) =>
   `<button data-m="${n}" class="${n === sel ? 'on' : ''}">${t}</button>`).join('')}</div>`;
@@ -172,11 +172,11 @@ function render() {
   const d = DATA = readData() || { m: [], b: '' };
   title = d.n || '';
   const has = d.m && d.m.length;
-  app.innerHTML = `<header><div class="eyebrow">Заказы Smartup · лицензия</div>
+  app.innerHTML = `<header><div class="eyebrow">Zakazko · лицензия</div>
       <h1>${esc(has ? (d.n || 'Мой кабинет') : 'Получить ключ')}</h1></header>
     ${has ? d.m.map(card).join('') : '<div class="sub" style="margin:0 4px 12px">Введите код компьютера из окна активации программы, название и срок — ключ придёт в чат сразу.</div>'}
     ${addCard(!has)}
-    <button class="btn soft" id="dl">⏬ Скачать программу «Заказы Smartup»</button>
+    <button class="btn soft" id="dl">⏬ Скачать программу «Zakazko»</button>
     ${has ? `<footer>Данные на ${esc(d.t || '')}. Чтобы обновить — закройте и снова откройте «🔑 Кабинет».</footer>` : ''}`;
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(d.m[b.dataset.copy].k));
   app.querySelectorAll('[data-renew]').forEach(b => b.onclick = () => renew(d, +b.dataset.renew, b));
