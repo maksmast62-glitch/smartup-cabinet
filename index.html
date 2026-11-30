@@ -25,7 +25,9 @@
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 560px; margin: 0 auto; padding: 16px 14px 28px; }
   header { padding: 6px 4px 14px; }
-  .eyebrow img { width: 18px; height: 18px; border-radius: 5px; vertical-align: -4px; margin-right: 6px; }
+  header { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 56px; height: 56px; border-radius: 14px; flex: none; display: block;
+    background: #F58129 url(logo-192.png) center / cover; }
   .eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   h1 { font-size: 22px; margin: 2px 0 0; font-weight: 650; }
   .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
@@ -106,6 +108,17 @@ async function copy(text) {
   toast('Ключ скопирован');
 }
 
+// Логотип в шапке: при открытии на плашке рисуется «Z» (~2 с), потом «Z» стоит, а линии скорости подрагивают.
+// Кто просил в системе «меньше движения» — обычная картинка. Шапка перерисовывается (render), но анимация
+// не начинается заново: src общий.
+const LOGO = { src: 'logo-192.png' };
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  LOGO.src = 'logo-intro.webp';
+  const idle = new Image(); idle.src = 'logo-idle.webp';  // загрузить заранее — подмена без мигания
+  setTimeout(() => { LOGO.src = 'logo-idle.webp'; const el = document.getElementById('logo');
+    if (el) el.src = LOGO.src; }, 2040);                  // 51 кадр по 40 мс
+}
+
 let title = '', DATA = null;
 function card(m, i) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -175,8 +188,9 @@ function render() {
   const d = DATA = readData() || { m: [], b: '' };
   title = d.n || '';
   const has = d.m && d.m.length;
-  app.innerHTML = `<header><div class="eyebrow"><img src="logo-192.png" alt="">Zakazko · лицензия</div>
-      <h1>${esc(has ? (d.n || 'Мой кабинет') : 'Получить ключ')}</h1></header>
+  app.innerHTML = `<header><img class="logo" id="logo" src="${LOGO.src}" alt="Zakazko" onerror="this.src='logo-192.png'">
+      <div><div class="eyebrow">Zakazko · лицензия</div>
+      <h1>${esc(has ? (d.n || 'Мой кабинет') : 'Получить ключ')}</h1></div></header>
     ${has ? d.m.map(card).join('') : '<div class="sub" style="margin:0 4px 12px">Введите код компьютера из окна активации программы, название и срок — ключ придёт в чат сразу.</div>'}
     ${addCard(!has)}
     <button class="btn soft" id="dl">⏬ Скачать программу «Zakazko»</button>
