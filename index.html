@@ -127,7 +127,7 @@ function card(m, i) {
       <div class="code">${esc(m.c)}</div></div><span class="chip ${kind}">${chip}</span></div>
     <div class="until"><b>${left > 0 ? left : 0}</b><span>${left > 0 ? plural(left, 'день остался', 'дня осталось', 'дней осталось') : 'дней'} · до ${ru(until)}</span></div>
     <div class="bar"><i class="${kind}" style="width:${pct}%"></i></div>
-    <div class="sub">Лицензия действует до ${ru(until)} включительно.</div>
+    <div class="sub">Лицензия действует до ${ru(until)} включительно.${m.p ? ` Подписка: <b>${esc(m.p)}</b>.` : ''}</div>
     <details><summary>Ключ активации</summary>
       <div class="key">${esc(m.k)}</div>
       <button class="btn-sm" data-copy="${i}">Скопировать ключ</button>

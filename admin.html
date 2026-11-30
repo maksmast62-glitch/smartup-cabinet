@@ -101,11 +101,11 @@ async function load() {
 // строки журнала -> по одной записи на компьютер (последний ключ + история)
 function group(rows) {
   const by = new Map();
-  for (const [issued, name, code, until, how, x] of rows) {
+  for (const [issued, name, code, until, how, x, plan] of rows) {
     const g = by.get(code) || { code, h: [], active: false };
-    g.h.push({ issued, until, how, name, x: !!x });
+    g.h.push({ issued, until, how, name, x: !!x, plan: plan || '' });
     g.name = name || g.name;
-    if (!x) Object.assign(g, { until, issued, how, active: true });
+    if (!x) Object.assign(g, { until, issued, how, plan: plan || '', active: true });
     else if (!g.active) g.until = until;
     by.set(code, g);
   }
@@ -146,13 +146,13 @@ function keysView(items) {
     .map(([f, t]) => `<button data-f="${f}" class="${state.filter === f ? 'on' : ''}">${t}</button>`).join('');
   const rows = list.map(i => {
     const k = kindOf(i.left);
-    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>${h.x ? '<s>' : ''}до ${esc(ru(parseISO(h.until)))}${h.x ? '</s> отменён' : ''}</span></li>`).join('');
+    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>${h.x ? '<s>' : ''}до ${esc(ru(parseISO(h.until)))}${h.plan ? ' · ' + esc(h.plan) : ''}${h.x ? '</s> отменён' : ''}</span></li>`).join('');
     return `<div class="item" data-code="${i.code}">
       <div class="row"><div style="min-width:0"><div class="name">${esc(i.name || 'Без названия')}${linked.has(i.code) ? '<span class="tg">● в боте</span>' : ''}</div>
         <div class="code">${fmtCode(i.code)}</div></div>
-        <div class="meta"><span class="chip ${k}">${i.cancelled ? 'отменён' : i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}</div></div></div>
+        <div class="meta"><span class="chip ${k}">${i.cancelled ? 'отменён' : i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}${i.plan ? '<br>' + esc(i.plan) : ''}</div></div></div>
       <div class="more"><div class="label">История выдач</div><ul class="hist">${hist}</ul>
-        <div class="label">Продлить (новый ключ от сегодня)</div>
+        <div class="label">Продлить (новый ключ от сегодня, подписка — как сейчас; сменить — пришлите код боту)</div>
         <div class="chips">${TERMS.map(([n, t]) => `<button data-renew="${n}">${t}</button>`).join('')}</div>
         ${i.cancelled ? '' : `<button class="btn danger" data-cancel="1">Отменить ключ до ${ru(parseISO(i.until))}</button>`}</div>
     </div>`;
