@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zakazko — открыть приложение</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px/1.5 system-ui, sans-serif; background: #F4F5F7; color: #1B1F24; }
+  @media (prefers-color-scheme: dark) { body { background: #17191C; color: #E6E8EB; } .card { background: #202327 !important; } }
+  .card { background: #fff; border-radius: 16px; padding: 24px; max-width: 320px; margin: 16px; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  a { display: block; margin-top: 14px; padding: 11px; border-radius: 10px; background: #2563EB; color: #fff; text-decoration: none; font-weight: 600; }
+  p { margin: 6px 0 0; color: #7A828C; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <b id="t">Открываем приложение…</b>
+  <p>Номер карты и сумма уже скопированы кнопками в чате — вставьте их в переводе.</p>
+  <a id="store" href="#">Открыть в магазине приложений</a>
+</div>
+<script>
+// Открывает приложение банка: на Android — по имени пакета (если не установлено — Google Play),
+// на iPhone — страница в App Store (там кнопка «Открыть», если приложение уже стоит).
+const APPS = {
+  uzum:  { name: 'Uzum Bank', pkg: 'uz.kapitalbank.android',               ios: 1492307726 },
+  payme: { name: 'Payme',     pkg: 'uz.dida.payme',                        ios: 1093525667 },
+  click: { name: 'Click',     pkg: 'air.com.ssdsoftwaresolutions.clickuz', ios: 768132591 },
+};
+const app = APPS[new URLSearchParams(location.search).get('a')] || APPS.payme;
+const ua = navigator.userAgent, android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const play = `https://play.google.com/store/apps/details?id=${app.pkg}`, appstore = `https://apps.apple.com/app/id${app.ios}`;
+const store = ios ? appstore : play;
+document.getElementById('t').textContent = `Открываем ${app.name}…`;
+document.title = `Zakazko — ${app.name}`;
+const link = document.getElementById('store');
+link.href = store;
+link.textContent = `${app.name} в ${ios ? 'App Store' : 'Google Play'}`;
+if (android) {
+  let gone = false;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) gone = true; });
+  location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${app.pkg};S.browser_fallback_url=${encodeURIComponent(play)};end`;
+  setTimeout(() => { if (!gone) location.href = play; }, 1500);
+} else {
+  location.href = store;
+}
+</script>
+</body>
+</html>
