@@ -131,6 +131,7 @@
   body.role-admin [data-bot="f-renew"], body.role-admin [data-bot="f-add"] { display: none; }
   .tm { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
   .tm:first-of-type { border-top: 0; }
+  .staff { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--head); }
   .tm-i { width: 30px; height: 30px; border-radius: 50%; background: var(--head); display: grid; place-items: center; flex: none; }
   .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
   .link-btn .i { width: 14px; height: 14px; }
@@ -328,15 +329,18 @@ async function act(name, arg, fallback) {
 // Ссылка-приглашение (администратор) или передача фирмы: получаем с сервера и сразу открываем «Переслать» Telegram
 async function teamLink(kind) {
   if (!live()) return toBot('f-team');
+  if (kind === 'staffnew' && !(await ask('Сменить ссылку для сотрудников? Старая перестанет работать.'))) return;
   if (kind === 'transfer' && !(await ask('Передать фирму другому человеку? Он станет владельцем (оплата, продление, управляющие), вы — администратором.'))) return;
   if (BUSY) return; BUSY = true; document.body.classList.add('busy');
   try {
     const j = await api(kind);
     render();
     if (!j.ok || !j.link) return toast(j.error || 'Не получилось');
-    const text = kind === 'invite' ? `Приглашаю управлять подпиской Zakazko фирмы «${D.f.n}»` : `Передаю вам управление подпиской Zakazko фирмы «${D.f.n}»`;
+    const text = kind === 'invite' ? `Приглашаю управлять подпиской Zakazko фирмы «${D.f.n}»`
+      : kind === 'transfer' ? `Передаю вам управление подпиской Zakazko фирмы «${D.f.n}»`
+      : `Подключить компьютер к Zakazko фирмы «${D.f.n}»: откройте ссылку и пришлите код из программы`;
     tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(j.link)}&text=${encodeURIComponent(text)}`);
-    toast('Ссылка действует сутки, один раз');
+    toast(kind.startsWith('staff') ? (j.msg || 'Готово') : 'Ссылка действует сутки, один раз');
   } catch (e) { toast('Нет связи — попробуйте ещё раз'); }
   finally { BUSY = false; document.body.classList.remove('busy'); }
 }
@@ -483,6 +487,8 @@ function pcRow(m, i) {
        <button class="btn sm" data-plans="${code}">Сменить подписку</button>
        <button class="btn sm danger" data-act="off" data-code="${code}" data-name="${esc(m.n || m.c)}">Отключить</button>
        ${PLANPICK === code ? planPick(code, pl) : ''}`
+    : m.fe ? `<button class="btn sm" data-copy="${i}">${ic('copy')}Скопировать ключ</button>
+       <span class="small" style="align-self:center">Ключ фирмы «${esc(m.fe)}» — продлевает фирма</span>`
     : `<button class="btn sm" data-copy="${i}">${ic('copy')}Скопировать ключ</button>
        <button class="btn sm pri" data-bot="renew-${code}-12${pl ? '-' + pl : ''}">${ic('renew')}Продлить</button>`;
   return `<div class="item ${OPEN === i ? 'open' : ''}" data-i="${i}">
@@ -577,6 +583,10 @@ function teamCard(f) {
   return `<section class="card"><div class="card-t" style="margin-bottom:6px">Управляющие</div>
     <p class="small" style="margin:0 0 8px">Владелец — оплата, продление, управляющие. Администратор — подключает и отключает компьютеры, меняет их подписку.</p>
     ${rows}
+    <div class="staff"><div class="nm">Ссылка для сотрудников</div>
+      <div class="small">Перешлите в общий чат фирмы: сотрудник откроет её и пришлёт код компьютера, вам придёт запрос «Разрешить».</div>
+      <div class="btns" style="margin-top:8px"><button class="btn pri" data-team="staff">${ic('send')}Переслать ссылку</button>
+      ${owner ? '<button class="btn" data-team="staffnew">Сменить ссылку</button>' : ''}</div></div>
     ${owner ? `<div class="btns" style="margin-top:12px"><button class="btn" data-team="invite">${ic('plus')}Пригласить администратора</button>
       <button class="btn" data-team="transfer">Передать фирму</button></div>`
       : '<p class="small" style="margin-top:10px">Платить, продлевать и приглашать может владелец.</p>'}</section>`;
