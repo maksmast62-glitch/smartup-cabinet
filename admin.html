@@ -5,242 +5,266 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="favicon-32.png">
 <link rel="apple-touch-icon" href="logo-192.png">
-<title>Админка — выдача ключей</title>
+<title>Zakazko — админка</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+  /* Шрифт и цвета — как в программе Zakazko (ui.py: LIGHT / DARK) */
+  @font-face { font-family: 'Golos Text'; src: url(fonts/GolosText-Regular.ttf) format('truetype'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Golos Text'; src: url(fonts/GolosText-SemiBold.ttf) format('truetype'); font-weight: 600; font-display: swap; }
   :root {
-    --bg: var(--tg-theme-secondary-bg-color, #F4F6FA);
-    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #FFFFFF));
-    --text: var(--tg-theme-text-color, #1F2430);
-    --muted: var(--tg-theme-hint-color, #6B7280);
-    --accent: var(--tg-theme-button-color, #2563EB);
-    --accent-text: var(--tg-theme-button-text-color, #FFFFFF);
-    --line: color-mix(in srgb, var(--muted) 22%, transparent);
-    --soft: color-mix(in srgb, var(--accent) 12%, transparent);
-    --ok: #17753F; --ok-bg: color-mix(in srgb, #17753F 14%, transparent);
-    --warn: #A86500; --warn-bg: color-mix(in srgb, #E0A100 18%, transparent);
-    --bad: #C0362C; --bad-bg: color-mix(in srgb, #C0362C 14%, transparent);
+    --bg: #FFFFFF; --side: #F4F6FA; --border: #E3E7EE; --text: #1F2430; --muted: #6B7280; --faint: #9AA1AD;
+    --accent: #2563EB; --accent-hover: #1D4ED8; --accent-soft: #EAF1FF; --head: #F8F9FB; --hover: #F2F4F8;
+    --ok-bg: #E8F6EE; --ok: #17753F; --warn-bg: #FFF6DB; --warn: #8A5A00; --bad-bg: #FDECEC; --bad: #B42318;
+    --btn-border: #CDD4DF; --chip: #EEF1F5;
+    --agent-bg: #E5EDFC; --agent: #2356C2; --acc-bg: #DFF3F4; --acc: #14757C; --full-bg: #F0E7FB; --full: #7440BE;
+  }
+  :root.dark {
+    --bg: #1C1D22; --side: #16171B; --border: #2D3039; --text: #E7E9EE; --muted: #A0A6B2; --faint: #6E7480;
+    --accent: #4C8DFF; --accent-hover: #3B7AF0; --accent-soft: #22314F; --head: #23252C; --hover: #272A32;
+    --ok-bg: #183126; --ok: #6FD49A; --warn-bg: #3A2F17; --warn: #F2C566; --bad-bg: #3D1F23; --bad: #FF8A8A;
+    --btn-border: #3A3E49; --chip: #2A2D35;
+    --agent-bg: #1B2947; --agent: #86ABF6; --acc-bg: #133538; --acc: #62CBD2; --full-bg: #2C2244; --full: #BC98F2;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 14px 12px 32px; }
-  header { padding: 4px 4px 12px; }
-  .eyebrow img { width: 18px; height: 18px; border-radius: 5px; vertical-align: -4px; margin-right: 6px; }
-  .eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  h1 { font-size: 22px; margin: 2px 0 0; font-weight: 650; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-  .stat { background: var(--card); border-radius: 12px; padding: 10px; border: 0; text-align: left; color: var(--text);
-    font: inherit; cursor: pointer; }
-  .stat b { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: 12px; color: var(--muted); }
-  .stat.warn b { color: var(--warn); } .stat.bad b { color: var(--bad); }
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .tabs button { flex: 1; padding: 9px 0; border: 0; border-radius: 10px; background: var(--card); color: var(--text);
-    font: inherit; font-weight: 600; cursor: pointer; }
-  .tabs button.on { background: var(--accent); color: var(--accent-text); }
-  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-  input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
-    border-radius: 10px; padding: 10px 12px; outline: none; }
-  input:focus { border-color: var(--accent); }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; }
-  .chips button { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--bg); color: var(--text);
-    font: inherit; font-size: 13px; cursor: pointer; }
-  .chips button.on { background: var(--accent); color: var(--accent-text); }
-  .list { background: var(--card); border-radius: 14px; overflow: hidden; }
-  .item { padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .item:last-child { border-bottom: 0; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); font-size: 12.5px; }
-  .meta { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
-  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-  .chip.ok { color: var(--ok); background: var(--ok-bg); } .chip.warn { color: var(--warn); background: var(--warn-bg); }
-  .chip.bad { color: var(--bad); background: var(--bad-bg); }
-  .more { margin-top: 10px; display: none; } .item.open .more { display: block; }
-  .hist { margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; }
-  .hist li { display: flex; justify-content: space-between; padding: 4px 0; color: var(--muted); }
-  .label { font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
-  .btn { width: 100%; margin-top: 12px; border: 0; border-radius: 10px; padding: 11px; background: var(--accent);
-    color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
-  .btn:disabled { opacity: .45; }
-  .tg { font-size: 11px; color: var(--accent); margin-left: 6px; }
-  .btn.danger { background: var(--bad-bg); color: var(--bad); }
-  .unlink { border: 0; background: none; color: var(--bad); font: inherit; font-size: 12px; cursor: pointer; margin-left: 6px; }
-  .empty { text-align: center; color: var(--muted); padding: 28px 12px; }
-  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  html, body { margin: 0; height: 100%; background: var(--side); color: var(--text);
+    font: 14px/1.45 'Golos Text', 'Segoe UI', system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* верхняя панель — как в программе: логотип, «Фирма», справа «Поддержка» */
+  .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px;
+    background: var(--side); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 17px; }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  .sep { width: 1px; height: 22px; background: var(--border); }
+  .firm { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; }
+  .firm b { color: var(--text); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .link { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--accent); background: none; border: 0;
+    cursor: pointer; padding: 6px 4px; font-size: 13px; white-space: nowrap; }
+
+  .wrap { display: flex; min-height: calc(100% - 52px); }
+  /* боковое меню */
+  nav { width: 220px; flex: none; padding: 14px 10px; background: var(--side); border-right: 1px solid var(--border); }
+  .nav-h { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin: 10px 10px 6px; }
+  .nav-i { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; cursor: pointer;
+    text-align: left; padding: 9px 12px; border-radius: 8px; color: var(--text); }
+  .nav-i:hover { background: var(--hover); }
+  .nav-i svg { color: var(--muted); }
+  .nav-i.on { background: var(--bg); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+  .nav-i.on svg { color: var(--accent); }
+  .nav-i.on::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .nav-i .cnt { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .nav-i.on .cnt { color: var(--accent); }
+
+  main { flex: 1; min-width: 0; background: var(--bg); padding: 22px 26px 40px; }
+  .page-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .lead { color: var(--muted); margin: 4px 0 0; }
+
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+  .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .card-t { font-weight: 600; font-size: 15px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+    background: var(--chip); color: var(--muted); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .chip.agent { background: var(--agent-bg); color: var(--agent); } .chip.acc { background: var(--acc-bg); color: var(--acc); }
+  .chip.full { background: var(--full-bg); color: var(--full); }
+
+  .until { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; }
+  .until b { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .until span { color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); }
+  .bar i.warn { background: #E0A100; } .bar i.bad { background: var(--bad); } .bar i.acc-c { background: var(--accent); }
+
+  /* «Обзор» */
+  .att { padding: 14px 16px; }
+  .alert { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .alert:first-of-type { border-top: 0; }
+  .alert span { flex: 1; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent); }
+  .dot.warn { background: #E0A100; } .dot.bad { background: var(--bad); }
+  .hero { padding: 16px; }
+  .hero .btns { margin-top: 14px; }
+  .ov-h { display: flex; align-items: center; justify-content: space-between; padding: 9px 16px; border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--head) 50%, var(--bg)); font-size: 12px; color: var(--muted); }
+  .ov { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); }
+  .grp-h + .ov { border-top: 0; }
+  .ov .chip { justify-self: start; } .ov > :last-child { justify-self: end; }
+  .ov .d { white-space: nowrap; }
+  .ov .n { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .who .nm { margin-right: auto; }
+  .pc { font-size: 12px; padding: 2px 9px; border-radius: 6px; background: var(--chip); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc.free { background: none; border: 1px dashed var(--btn-border); color: var(--faint); }
+  .lnk { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 2px 0; font-size: 13px; white-space: nowrap; }
+  /* «Компьютеры» по рамкам: подписка фирмы (по типам мест) и отдельные ключи */
+  .grp { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; overflow: hidden; background: var(--bg); }
+  .grp-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 16px; background: var(--head); border-bottom: 1px solid var(--border); }
+  .grp-h .t { font-weight: 600; font-size: 15px; margin-right: auto; min-width: 0; }
+  .grp-h .t .small { display: block; font-weight: 400; }
+  .grp .list { border: 0; border-radius: 0; }
+  .g .lh, .g .lr { grid-template-columns: minmax(0, 1fr) 130px 150px; }
+  .g .lr .c2 { display: none; }
+  .g .lh + .pl-h { border-top: 0; }
+  .pl-h { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--head) 50%, var(--bg)); }
+  .pl-h .n { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pl-h .bar { flex: 1; max-width: 160px; margin-left: auto; }
+  .slot { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--border); color: var(--faint); }
+  .slot .ring { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed var(--btn-border); flex: none; }
+  .slot span { margin-right: auto; }
+  .d-in { display: none; }
+
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+    border: 1px solid var(--btn-border); background: var(--bg); color: var(--text); font-weight: 500; }
+  .btn:hover { background: var(--hover); }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.pri:hover { background: var(--accent-hover); }
+  .btn.pri:disabled { opacity: .45; cursor: default; }
+  .btn.danger { color: var(--bad); }
+  .btn.sm { padding: 6px 11px; font-size: 13px; }
+  .pick { flex-basis: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--head); }
+  .pick .btns { margin-top: 8px; }
+  body.role-admin [data-bot="f-renew"], body.role-admin [data-bot="f-add"] { display: none; }
+  .tm { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
+  .tm:first-of-type { border-top: 0; }
+  .staff { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--head); }
+  .tm-i { width: 30px; height: 30px; border-radius: 50%; background: var(--head); display: grid; place-items: center; flex: none; }
+  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+  .link-btn .i { width: 14px; height: 14px; }
+  body.busy { cursor: progress; } body.busy main { opacity: .6; pointer-events: none; transition: opacity .15s; }
+
+  /* список — как таблицы в программе */
+  .list { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .lh, .lr { display: grid; grid-template-columns: minmax(0, 1fr) 170px 120px 140px; gap: 12px; align-items: center; padding: 11px 16px; }
+  .lh { background: var(--head); color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); }
+  .lr { border-top: 1px solid var(--border); cursor: pointer; }
+  .lh + .lr, .lh + .item .lr { border-top: 0; }
+  .lr:hover { background: var(--hover); }
+  .item.open .lr { background: var(--accent-soft); }
+  .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code { font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+  .det { display: none; padding: 4px 16px 16px; background: var(--accent-soft); }
+  .item.open .det { display: block; }
+  .key { font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace; font-size: 12px; word-break: break-all; user-select: all;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 6px 0 4px; }
+  .small { font-size: 12px; color: var(--muted); }
+  .hist { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+  .hist li { display: flex; justify-content: space-between; padding: 3px 0; }
+
+  .pay .lh, .pay .lr { grid-template-columns: 86px minmax(0, 1fr) 130px 110px 140px; cursor: default; }
+  .lh > :last-child, .lr > :last-child { text-align: right; }
+  .pay .lr:hover { background: none; }
+  .sum { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .inrow { display: flex; gap: 8px; }
+  input { width: 100%; background: var(--bg); border: 1px solid var(--btn-border); border-radius: 8px; padding: 9px 12px; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 5px; min-height: 16px; }
+  .kv { display: grid; grid-template-columns: 160px 1fr; gap: 8px 14px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .empty { text-align: center; color: var(--muted); padding: 34px 16px; border: 1px dashed var(--btn-border); border-radius: 12px; }
+  .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+  .steps { margin: 8px 0 0; padding-left: 20px; color: var(--muted); } .steps li { margin: 4px 0; } .steps b { color: var(--text); }
+  footer { color: var(--faint); font-size: 12px; margin-top: 22px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  .toast.on { opacity: .94; }
+
+  /* телефон: меню — вкладками под верхней панелью */
+  /* свайп между разделами на телефоне */
+  #app.swipe-in-l { animation: swl .22s ease-out; } #app.swipe-in-r { animation: swr .22s ease-out; }
+  @keyframes swl { from { transform: translateX(48px); opacity: 0; } }
+  @keyframes swr { from { transform: translateX(-48px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #app.swipe-in-l, #app.swipe-in-r { animation: none; } }
+  @media (max-width: 760px) {
+    .wrap { display: block; }
+    nav { position: sticky; top: 52px; z-index: 4; width: auto; display: flex; gap: 4px; overflow-x: auto; padding: 8px 10px;
+      border-right: 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    .nav-h, .nav-gap { display: none; }
+    nav { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; }
+    .nav-i { width: auto; padding: 7px 8px; white-space: nowrap; font-size: 13px; justify-content: center; }
+    .nav-i svg, .nav-i .cnt { display: none; }
+    .nav-i.on::before { left: 8px; right: 8px; top: auto; bottom: 0; width: auto; height: 2px; }
+    main { padding: 18px 14px 32px; min-height: calc(100vh - 104px); }
+    .firm span { display: none; }
+    .top .link span { display: none; }
+  }
+  /* Таблицы и карточки перестраиваются по СВОЕЙ ширине, а не по ширине окна: при боковом меню места меньше */
+  main { container: main / inline-size; }
+  .list { container: lst / inline-size; }
+  @container main (max-width: 600px) {
+    .ov { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .ov > .who { grid-column: 1 / -1; grid-row: 2; }
+    .ov .who .sum { margin-left: auto; }
+    .alert { flex-wrap: wrap; } .alert span { flex-basis: calc(100% - 20px); } .alert .btn { margin-left: 18px; }
+    .kv { grid-template-columns: 1fr; gap: 2px; } .kv dd { margin-bottom: 8px; }
+  }
+  @container lst (max-width: 640px) {
+    .list:not(.pay) .lh { display: none; }
+    .list:not(.pay) .lr { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px; }
+    .list:not(.pay) .lr .c3, .chip.legacy { display: none; }
+    .list.g:not(.pay) .lr { grid-template-columns: minmax(0, 1fr) auto; }
+    .list.g:not(.pay) .lr .c2 { display: none; }
+    .list:not(.pay) .d-in { display: block; }
+    .pl-h .bar { display: none; } .pl-h .n { margin-left: auto; }
+    .list:not(.pay) .lr .c2 { display: flex; justify-content: flex-end; }
+  }
+  @container lst (max-width: 720px) {
+    .pay .lh { display: none; }
+    .pay .lr { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+    .pay .lr .c2 { grid-column: 1 / -1; }
+    .pay .lr .c2 .nm { white-space: normal; }
+    .pay .lr .c1, .pay .lr .c4 { display: none; }
+  }
+  @container lst (max-width: 340px) {
+    .list:not(.pay) .lr { grid-template-columns: minmax(0, 1fr) auto; }
+    .list:not(.pay) .lr .c2 { display: none; }
+  }
+
+  /* админка */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--bg); text-align: left; cursor: pointer; }
+  .tile:hover { background: var(--hover); }
+  .tile b { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--muted); font-size: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { border: 1px solid var(--btn-border); background: var(--bg); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13px; }
+  .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .ord { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .ord:first-child { border-top: 0; }
+  .ord .btns { margin-top: 4px; grid-column: 1 / -1; }
+  pre.log { font: 12px/1.5 'Cascadia Mono', Consolas, ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; margin: 0;
+    max-height: 420px; overflow: auto; background: var(--head); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+  .prices { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .prices td, .prices th { padding: 7px 8px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
+  .prices th { color: var(--muted); font-size: 12px; border-top: 0; } .prices td:first-child, .prices th:first-child { text-align: left; }
+  .inl { display: none; margin-top: 10px; } .inl.on { display: flex; }
+  .k-lr { grid-template-columns: minmax(0, 1fr) 120px 130px 110px !important; }
+  @media (max-width: 760px) {
+    nav { display: flex !important; justify-content: flex-start !important; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container lst (max-width: 640px) { .k-lr { grid-template-columns: minmax(0, 1fr) auto !important; } .k-lr .c2, .k-lr .c3 { display: none; } }
 </style>
 </head>
 <body>
-<main id="app"><div class="empty">Загрузка…</div></main>
-<script>
-const tg = window.Telegram && Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
-const DAY = 86400000;
-const TERMS = [[1, '1 мес'], [3, '3 мес'], [6, '6 мес'], [12, '1 год'], [24, '2 года']];
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmtCode = c => c.match(/.{4}/g).join('-');
-const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const ru = d => d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const today = (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
-const daysLeft = iso => Math.round((parseISO(iso) - today) / DAY) + 1;   // ключ действует включительно
-const kindOf = n => n <= 0 ? 'bad' : n <= 14 ? 'warn' : 'ok';
-let D = null, state = { tab: 'keys', filter: 'all', q: '', months: 12 };
-
-async function load() {
-  const p = new URLSearchParams(location.hash.slice(1)).get('a');
-  if (!p) return null;
-  const b64 = p.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
-  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return JSON.parse(await new Response(stream).text());
-}
-
-// строки журнала -> по одной записи на компьютер (последний ключ + история)
-function group(rows) {
-  const by = new Map();
-  for (const [issued, name, code, until, how, x, plan] of rows) {
-    const g = by.get(code) || { code, h: [], active: false };
-    g.h.push({ issued, until, how, name, x: !!x, plan: plan || '' });
-    g.name = name || g.name;
-    if (!x) Object.assign(g, { until, issued, how, plan: plan || '', active: true });
-    else if (!g.active) g.until = until;
-    by.set(code, g);
-  }
-  return [...by.values()].map(g => ({ ...g, cancelled: !g.active, left: g.active ? daysLeft(g.until) : 0 }));
-}
-
-function act(code, months, what) {
-  const label = TERMS.find(t => t[0] === months)[1];
-  confirmGo(`${what} на ${label}?`, `k-${code}-${months}`);
-}
-
-function confirmGo(text, start) {
-  const go = () => {
-    if (!tg || !tg.platform || tg.platform === 'unknown') { alert('Откройте админку из Telegram'); return; }
-    tg.openTelegramLink(`https://t.me/${D.b}?start=${start}`);
-    tg.close();
-  };
-  if (tg && tg.showConfirm && tg.platform !== 'unknown') tg.showConfirm(text, ok => ok && go()); else if (confirm(text)) go();
-}
-
-function stats(items) {
-  const soon = items.filter(i => i.left > 0 && i.left <= 14).length, bad = items.filter(i => i.left <= 0).length;
-  return `<div class="stats">
-    <button class="stat" data-f="all"><b>${items.length}</b><span>компьютеров</span></button>
-    <button class="stat" data-f="ok"><b>${items.length - soon - bad}</b><span>активны</span></button>
-    <button class="stat warn" data-f="soon"><b>${soon}</b><span>≤ 14 дней</span></button>
-    <button class="stat bad" data-f="bad"><b>${bad}</b><span>истекли / отменены</span></button></div>`;
-}
-
-function keysView(items) {
-  const linked = new Set(D.c.flatMap(c => c[2]));
-  let list = items.filter(i => state.filter === 'all' || (state.filter === 'ok' && i.left > 14) ||
-    (state.filter === 'soon' && i.left > 0 && i.left <= 14) || (state.filter === 'bad' && i.left <= 0));
-  const q = state.q.trim().toLowerCase(), qc = q.replace(/[-\s]/g, '').toUpperCase();
-  if (q) list = list.filter(i => (i.name || '').toLowerCase().includes(q) || (qc && i.code.includes(qc)));
-  list.sort(state.filter === 'all' ? (a, b) => a.left - b.left : (a, b) => a.left - b.left);
-  const chips = [['all', 'Все'], ['soon', 'Скоро истекают'], ['bad', 'Истекли'], ['ok', 'Активны']]
-    .map(([f, t]) => `<button data-f="${f}" class="${state.filter === f ? 'on' : ''}">${t}</button>`).join('');
-  const rows = list.map(i => {
-    const k = kindOf(i.left);
-    const hist = i.h.slice().reverse().map(h => `<li><span>${esc(h.issued.slice(0, 10))} · ${h.how === 'b' ? 'бот' : h.how === 'h' ? 'bat' : '—'}</span><span>${h.x ? '<s>' : ''}до ${esc(ru(parseISO(h.until)))}${h.plan ? ' · ' + esc(h.plan) : ''}${h.x ? '</s> отменён' : ''}</span></li>`).join('');
-    return `<div class="item" data-code="${i.code}">
-      <div class="row"><div style="min-width:0"><div class="name">${esc(i.name || 'Без названия')}${linked.has(i.code) ? '<span class="tg">● в боте</span>' : ''}</div>
-        <div class="code">${fmtCode(i.code)}</div></div>
-        <div class="meta"><span class="chip ${k}">${i.cancelled ? 'отменён' : i.left > 0 ? i.left + ' дн.' : 'истёк'}</span><div style="margin-top:4px">до ${ru(parseISO(i.until))}${i.plan ? '<br>' + esc(i.plan) : ''}</div></div></div>
-      <div class="more"><div class="label">История выдач</div><ul class="hist">${hist}</ul>
-        <div class="label">Продлить (новый ключ от сегодня, подписка — как сейчас; сменить — пришлите код боту)</div>
-        <div class="chips">${TERMS.map(([n, t]) => `<button data-renew="${n}">${t}</button>`).join('')}</div>
-        ${i.cancelled ? '' : `<button class="btn danger" data-cancel="1">Отменить ключ до ${ru(parseISO(i.until))}</button>`}</div>
-    </div>`;
-  }).join('');
-  return `<div class="card" style="padding:10px"><input id="q" placeholder="Поиск: клиент или код" value="${esc(state.q)}">
-      <div class="chips">${chips}</div></div>
-    <div class="list">${rows || '<div class="empty">Ничего не найдено</div>'}</div>`;
-}
-
-function newView(items) {
-  return `<div class="card">
-    <div class="label" style="margin-top:0">Код компьютера клиента</div>
-    <input id="code" placeholder="ABCD-EFGH-IJKL-MNOP" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <div class="note" id="codeNote">Код показывается клиенту в окне активации программы.</div>
-    <div class="label">Срок</div>
-    <div class="chips">${TERMS.map(([n, t]) => `<button data-m="${n}" class="${n === state.months ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <button class="btn" id="issue" disabled>Выдать ключ</button>
-    <div class="note">Ключ придёт в чат с ботом. Если код новый — бот спросит название клиента.
-      Своя дата окончания — отправьте код боту сообщением и выберите «Своя дата».</div></div>`;
-}
-
-function clientsView() {
-  if (!D.c.length) return '<div class="card empty">К боту пока не подключился ни один клиент.<br>Клиент отправляет боту код компьютера — вам приходит запрос на привязку.</div>';
-  const byCode = new Map(group(D.r).map(i => [i.code, i]));
-  return `<div class="list">${D.c.map(([name, user, codes, chat]) => `<div class="item" style="cursor:default">
-      <div class="name">${esc(name || 'Без имени')}${user ? ` <span class="code">@${esc(user)}</span>` : ''}</div>
-      ${codes.map(c => { const i = byCode.get(c); return `<div class="row" style="margin-top:6px"><span class="code">${fmtCode(c)}</span>
-        <span>${i ? `<span class="chip ${kindOf(i.left)}">${i.cancelled ? 'отменён' : i.left > 0 ? 'до ' + ru(parseISO(i.until)) : 'истёк'}</span>` : '<span class="chip warn">ключа нет</span>'}
-        <button class="unlink" data-unlink="${chat}-${c}">Отвязать</button></span></div>`; }).join('')}
-    </div>`).join('')}</div>`;
-}
-
-function render() {
-  const app = document.getElementById('app');
-  if (!D) { app.innerHTML = '<div class="empty"><div style="font-size:40px">🛠</div><p>Откройте админку кнопкой «🛠 Админка» в чате с ботом.</p></div>'; return; }
-  const items = group(D.r);
-  const tabs = [['keys', 'Ключи'], ['new', 'Новый ключ'], ['clients', `Клиенты · ${D.c.length}`]]
-    .map(([t, l]) => `<button data-tab="${t}" class="${state.tab === t ? 'on' : ''}">${l}</button>`).join('');
-  app.innerHTML = `<header><div class="eyebrow"><img src="logo-192.png" alt="">Zakazko · админка</div><h1>Ключи и клиенты</h1></header>
-    ${stats(items)}<div class="tabs">${tabs}</div>
-    ${state.tab === 'keys' ? keysView(items) : state.tab === 'new' ? newView(items) : clientsView()}
-    <footer>Данные на ${esc(D.t)} · журнал общий с «Выдать ключ.bat»</footer>
-    <!-- 🧪 ВРЕМЕННО, для тестов: убрать перед релизом -->
-    <button class="btn danger" id="reset" style="margin-top:18px">🧪 Сбросить всё (для тестов)</button>`;
-  bind(items);
-}
-
-function bind(items) {
-  const $ = s => document.querySelectorAll(s);
-  $('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; render(); });
-  $('[data-f]').forEach(b => b.onclick = () => { state.filter = b.dataset.f; state.tab = 'keys'; render(); });
-  const q = document.getElementById('q');
-  if (q) q.oninput = () => { state.q = q.value; const pos = q.selectionStart; render();
-    const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
-  $('.item[data-code]').forEach(el => el.onclick = e => {
-    const r = e.target.closest('[data-renew]');
-    const i = items.find(x => x.code === el.dataset.code);
-    if (r) { act(i.code, +r.dataset.renew, `Продлить ${i.name || fmtCode(i.code)}`); return; }
-    if (e.target.closest('[data-cancel]')) {
-      confirmGo(`Отменить ключ ${i.name || fmtCode(i.code)} до ${ru(parseISO(i.until))}?`, `x-${i.code}`); return; }
-    el.classList.toggle('open');
-  });
-  const rs = document.getElementById('reset');
-  if (rs) rs.onclick = () => confirmGo('Сбросить журнал и всех клиентов? Бот ещё раз спросит, отменять ли ключи.', 'reset');
-  $('[data-unlink]').forEach(b => b.onclick = () => {
-    const [chat, code] = b.dataset.unlink.split('-');
-    confirmGo(`Отвязать компьютер ${fmtCode(code)} от этого клиента?`, `u-${chat}-${code}`);
-  });
-  $('[data-m]').forEach(b => b.onclick = () => { state.months = +b.dataset.m;
-    $('[data-m]').forEach(x => x.classList.toggle('on', x === b)); });
-  const code = document.getElementById('code');
-  if (code) code.oninput = () => {
-    const raw = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
-    code.value = raw.match(/.{1,4}/g)?.join('-') || '';
-    const okCode = /^[A-Z2-7]{16}$/.test(raw), known = items.find(i => i.code === raw);
-    document.getElementById('issue').disabled = !okCode;
-    document.getElementById('codeNote').innerHTML = !raw ? 'Код показывается клиенту в окне активации программы.'
-      : !okCode ? 'Нужно 16 символов: буквы A–Z и цифры 2–7.'
-      : known ? `Уже есть в журнале: <b>${esc(known.name || '—')}</b>, ключ до ${ru(parseISO(known.until))}.`
-      : 'Новый компьютер — бот спросит название клиента.';
-    document.getElementById('issue').onclick = () => act(raw, state.months,
-      known ? `Выдать ключ для ${known.name || fmtCode(raw)}` : `Выдать ключ для ${fmtCode(raw)}`);
-  };
-}
-
-load().then(d => { D = d; render(); }).catch(e => {
-  document.getElementById('app').innerHTML = `<div class="empty">Не удалось прочитать данные: ${esc(e.message)}.<br>Закройте и снова откройте «🛠 Админка».</div>`;
-});
-</script>
+<div class="top">
+  <div class="brand"><img src="logo-192.png" alt="">Zakazko</div><div class="sep"></div>
+  <div class="firm"><span>Админка</span><b id="when">—</b></div>
+  <button class="link" id="refresh"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>Обновить</span></button>
+</div>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main id="app"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="admin.js"></script>
 </body>
 </html>
