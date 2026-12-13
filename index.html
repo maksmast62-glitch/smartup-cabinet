@@ -167,6 +167,11 @@
   .toast.on { opacity: .94; }
 
   /* телефон: меню — вкладками под верхней панелью */
+  /* свайп между разделами на телефоне */
+  #app.swipe-in-l { animation: swl .22s ease-out; } #app.swipe-in-r { animation: swr .22s ease-out; }
+  @keyframes swl { from { transform: translateX(48px); opacity: 0; } }
+  @keyframes swr { from { transform: translateX(-48px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #app.swipe-in-l, #app.swipe-in-r { animation: none; } }
   @media (max-width: 760px) {
     .wrap { display: block; }
     nav { position: sticky; top: 52px; z-index: 4; width: auto; display: flex; gap: 4px; overflow-x: auto; padding: 8px 10px;
@@ -279,7 +284,8 @@ async function copy(text, what = 'Ключ скопирован') {
   tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success');
   toast(what);
 }
-function open(url) { if (inTG && tg.openTelegramLink && url.startsWith('https://t.me/')) tg.openTelegramLink(url); else if (inTG) tg.openLink(url); else window.open(url, '_blank'); }
+const winOpen = window.open.bind(window);
+function openUrl(url) { if (inTG && tg.openTelegramLink && url.startsWith('https://t.me/')) tg.openTelegramLink(url); else if (inTG) tg.openLink(url); else winOpen(url, '_blank'); }
 
 // Действие уходит боту ссылкой t.me/бот?start=… (до 64 знаков A–Z, a–z, 0–9, _ и -); дальше — в чате.
 function toBot(start) {
@@ -531,8 +537,8 @@ function bind(app) {
   document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   app.querySelectorAll('[data-bot]').forEach(b => b.onclick = (e) => { e.stopPropagation(); toBot(b.dataset.bot); });
-  app.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => open(DOWNLOAD));
-  app.querySelectorAll('[data-sup]').forEach(b => b.onclick = () => open(SUPPORT));
+  app.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => openUrl(DOWNLOAD));
+  app.querySelectorAll('[data-sup]').forEach(b => b.onclick = () => openUrl(SUPPORT));
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => { e.stopPropagation(); copy(D.m[b.dataset.copy].k); });
   app.querySelectorAll('[data-row]').forEach(r => r.onclick = () => { const i = +r.dataset.row; OPEN = OPEN === i ? -1 : i;
     app.querySelectorAll('.item').forEach(x => x.classList.toggle('open', +x.dataset.i === OPEN)); });
@@ -578,9 +584,46 @@ function bindSettings() {
   }
 }
 
-document.getElementById('sup').onclick = () => open(SUPPORT);
+document.getElementById('sup').onclick = () => openUrl(SUPPORT);
 render();
 window.addEventListener('hashchange', render);
+
+// На телефоне (разделы вкладками сверху) разделы листаются свайпом влево/вправо.
+(function swipe() {
+  const narrow = matchMedia('(max-width: 760px)'), app = document.getElementById('app');
+  let x0 = 0, y0 = 0, dx = 0, mode = '';  // mode: '' — ждём, 'h' — листаем, 'no' — это не наш жест
+  const skip = (el) => el.closest('input, textarea, select, pre, .key, [data-noswipe]') ||
+    [...function* () { for (let e = el; e && e !== app; e = e.parentElement) yield e; }()].some(e => e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX));
+  const order = () => PAGES.map(p => p[0]);
+  const reset = () => { app.style.transition = 'transform .18s ease-out, opacity .18s'; app.style.transform = ''; app.style.opacity = ''; };
+  document.addEventListener('touchstart', (e) => {
+    mode = !narrow.matches || e.touches.length > 1 || skip(e.target) ? 'no' : '';
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (mode === 'no') return;
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (!mode) { if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return; mode = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'h' : 'no'; if (mode === 'no') return; }
+    const i = order().indexOf(PAGE), edge = (dx > 0 && i === 0) || (dx < 0 && i === order().length - 1);
+    app.style.transition = 'none';
+    app.style.transform = `translateX(${dx * (edge ? 0.12 : 0.35)}px)`;
+    app.style.opacity = String(1 - Math.min(0.4, Math.abs(dx) / 600));
+  }, { passive: true });
+  const end = () => {
+    if (mode !== 'h') { mode = ''; return; }
+    mode = '';
+    const o = order(), i = o.indexOf(PAGE), j = dx < -70 ? i + 1 : dx > 70 ? i - 1 : i;
+    if (j === i || j < 0 || j >= o.length) return reset();
+    app.style.transition = 'none'; app.style.transform = ''; app.style.opacity = '';
+    go(o[j]);
+    app.classList.remove('swipe-in-l', 'swipe-in-r'); void app.offsetWidth;
+    app.classList.add(j > i ? 'swipe-in-l' : 'swipe-in-r');
+    const tab = document.querySelector(`[data-page="${o[j]}"]`); if (tab && tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', () => { if (mode === 'h') reset(); mode = ''; });
+  app.addEventListener('animationend', () => app.classList.remove('swipe-in-l', 'swipe-in-r'));
+})();
 </script>
 </body>
 </html>
