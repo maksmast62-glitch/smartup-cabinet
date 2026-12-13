@@ -126,6 +126,15 @@
   .btn.pri:disabled { opacity: .45; cursor: default; }
   .btn.danger { color: var(--bad); }
   .btn.sm { padding: 6px 11px; font-size: 13px; }
+  .pick { flex-basis: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--head); }
+  .pick .btns { margin-top: 8px; }
+  body.role-admin [data-bot="f-renew"], body.role-admin [data-bot="f-add"] { display: none; }
+  .tm { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
+  .tm:first-of-type { border-top: 0; }
+  .tm-i { width: 30px; height: 30px; border-radius: 50%; background: var(--head); display: grid; place-items: center; flex: none; }
+  .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+  .link-btn .i { width: 14px; height: 14px; }
+  body.busy { cursor: progress; } body.busy main { opacity: .6; pointer-events: none; transition: opacity .15s; }
 
   /* список — как таблицы в программе */
   .list { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -287,9 +296,55 @@ async function copy(text, what = 'Ключ скопирован') {
 const winOpen = window.open.bind(window);
 function openUrl(url) { if (inTG && tg.openTelegramLink && url.startsWith('https://t.me/')) tg.openTelegramLink(url); else if (inTG) tg.openLink(url); else winOpen(url, '_blank'); }
 
+// Свежие данные и действия — с сервера бота. Кто спрашивает, сервер узнаёт по подписи Telegram (initData).
+// Нет связи или открыто вне Telegram — остаётся снимок из адреса, действия — через чат, как раньше.
+const API = 'https://bot.zakazko.workers.dev/cabinet';
+const live = () => inTG && !!tg.initData;
+let BUSY = false, SYNCED = false;
+async function api(act, arg) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ initData: tg.initData, act: act || '', arg: arg || '' }) });
+  const j = await r.json().catch(() => ({ ok: false, error: 'Сервер не ответил — попробуйте ещё раз.' }));
+  if (j.d) { D = j.d; SYNCED = true; }
+  return j;
+}
+async function refresh(silent) {
+  if (!live()) { if (!silent) toast('Откройте кабинет кнопкой 🔑 в чате с ботом'); return; }
+  try { await api(); render(); if (!silent) toast('Обновлено'); }
+  catch (e) { if (!silent) toast('Нет связи — показаны данные на ' + (D.t || 'момент открытия')); }
+}
+// Действие прямо в кабинете; не вышло связаться — уходим в чат, как раньше.
+async function act(name, arg, fallback) {
+  if (BUSY) return;
+  if (!live()) return toBot(fallback);
+  BUSY = true; document.body.classList.add('busy');
+  try {
+    const j = await api(name, arg);
+    if (j.ok) { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); OPEN = -1; PLANPICK = ''; render(); toast(j.msg || 'Готово'); }
+    else { tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('error'); render(); toast(j.error || 'Не получилось'); }
+  } catch (e) { toBot(fallback); }
+  finally { BUSY = false; document.body.classList.remove('busy'); }
+}
+// Ссылка-приглашение (администратор) или передача фирмы: получаем с сервера и сразу открываем «Переслать» Telegram
+async function teamLink(kind) {
+  if (!live()) return toBot('f-team');
+  if (kind === 'transfer' && !(await ask('Передать фирму другому человеку? Он станет владельцем (оплата, продление, управляющие), вы — администратором.'))) return;
+  if (BUSY) return; BUSY = true; document.body.classList.add('busy');
+  try {
+    const j = await api(kind);
+    render();
+    if (!j.ok || !j.link) return toast(j.error || 'Не получилось');
+    const text = kind === 'invite' ? `Приглашаю управлять подпиской Zakazko фирмы «${D.f.n}»` : `Передаю вам управление подпиской Zakazko фирмы «${D.f.n}»`;
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(j.link)}&text=${encodeURIComponent(text)}`);
+    toast('Ссылка действует сутки, один раз');
+  } catch (e) { toast('Нет связи — попробуйте ещё раз'); }
+  finally { BUSY = false; document.body.classList.remove('busy'); }
+}
+function ask(text) { return new Promise(res => inTG && tg.showConfirm ? tg.showConfirm(text, res) : res(confirm(text))); }
+
 // Действие уходит боту ссылкой t.me/бот?start=… (до 64 знаков A–Z, a–z, 0–9, _ и -); дальше — в чате.
 function toBot(start) {
-  if (!inTG) { toast('Откройте кабинет кнопкой «🔑 Кабинет» в чате с ботом'); return; }
+  if (!inTG) { toast('Откройте кабинет кнопкой 🔑 в чате с ботом'); return; }
   tg.openTelegramLink(`https://t.me/${(D && D.b) || 'Zakazko_bot'}?start=${start}`);
   tg.close();
 }
@@ -306,6 +361,7 @@ const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').
 // ---------- разделы ----------
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* хранилище недоступно */ } } };
+let PLANPICK = '';  // компьютер, у которого открыт выбор подписки
 let D = null, PAGE = store.get('zk-page') || 'home', OPEN = -1, ADD = false;
 const PAGES = [['home', 'Обзор', 'home', 'Подписка'], ['pcs', 'Компьютеры', 'pc', 'Подписка'], ['pay', 'Оплата', 'pay', 'Подписка'],
   ['set', 'Настройки', 'set', 'Фирма']];
@@ -407,15 +463,26 @@ function pageHome() {
     ${attention()}${homeFirm()}${homeLegacy()}${homePays()}`;
 }
 
+// Выбор подписки для компьютера: только те, где есть свободное место (данные фирмы D.f.s = {plan: [занято, всего]}).
+function planPick(code, cur) {
+  const s = (D.f && D.f.s) || {};
+  const free = Object.keys(PLANS).filter(p => p !== cur && s[p] && s[p][0] < s[p][1]);
+  return `<div class="pick"><div class="small">${free.length ? 'На какую подписку перевести? Прежний ключ перестанет действовать, программа 3.11 и новее поставит новый сама.'
+    : 'Свободных мест другой подписки нет — сначала докупите место.'}</div>
+    <div class="btns">${free.map(p => `<button class="btn sm pri" data-act="plan" data-code="${code}" data-plan="${p}">${PLANS[p][0]} · свободно ${s[p][1] - s[p][0]}</button>`).join('')}
+    ${free.length ? '' : `<button class="btn sm" data-bot="f-add">${ic('plus')}Докупить места</button>`}</div></div>`;
+}
+
 function pcRow(m, i) {
   const pl = m.pl || PLAN_BY_NAME[m.p] || '';
   const left = m.x ? 0 : daysLeft(m.u), [kind, label] = m.x ? ['bad', 'Ключ отключён'] : state(left);
   const code = m.c.replace(/-/g, '');
   const acts = m.x ? '' : m.fm
     ? `<button class="btn sm" data-copy="${i}">${ic('copy')}Скопировать ключ</button>
-       <button class="btn sm" data-bot="f-key-${code}">${ic('send')}Прислать ключ в чат</button>
-       <button class="btn sm" data-bot="f-plan-${code}">Сменить подписку</button>
-       <button class="btn sm danger" data-bot="f-off-${code}">Отключить</button>`
+       <button class="btn sm" data-act="key" data-code="${code}">${ic('send')}Прислать ключ в чат</button>
+       <button class="btn sm" data-plans="${code}">Сменить подписку</button>
+       <button class="btn sm danger" data-act="off" data-code="${code}" data-name="${esc(m.n || m.c)}">Отключить</button>
+       ${PLANPICK === code ? planPick(code, pl) : ''}`
     : `<button class="btn sm" data-copy="${i}">${ic('copy')}Скопировать ключ</button>
        <button class="btn sm pri" data-bot="renew-${code}-12${pl ? '-' + pl : ''}">${ic('renew')}Продлить</button>`;
   return `<div class="item ${OPEN === i ? 'open' : ''}" data-i="${i}">
@@ -499,30 +566,49 @@ function pagePay() {
       <dt>🧾 По договору</dt><dd>Перечисление с расчётного счёта фирмы — по договору. Напишите в поддержку, подготовим договор и счёт. Места откроются, когда оплата поступит.</dd></dl></section>`;
 }
 
+// Управляющие фирмы: владелец (оплата, продление, управляющие) и администраторы (компьютеры).
+// f.tm = [[это я 1/0, имя, username, 'owner'|'admin', чат]]
+function teamCard(f) {
+  const owner = f.r === 'owner';
+  const rows = f.tm.map(([me, n, u, r, c]) => `<div class="tm"><span class="tm-i">${r === 'owner' ? '👑' : '🛠'}</span>
+    <div style="min-width:0;flex:1"><div class="nm">${esc(n || 'Без имени')}${me ? ' <span class="small">(вы)</span>' : ''}</div>
+    <div class="small">${r === 'owner' ? 'Владелец' : 'Администратор'}${u ? ' · @' + esc(u) : ''}</div></div>
+    ${owner && r === 'admin' ? `<button class="btn sm danger" data-tdel="${esc(c)}" data-name="${esc(n || u || '')}">Убрать</button>` : ''}</div>`).join('');
+  return `<section class="card"><div class="card-t" style="margin-bottom:6px">Управляющие</div>
+    <p class="small" style="margin:0 0 8px">Владелец — оплата, продление, управляющие. Администратор — подключает и отключает компьютеры, меняет их подписку.</p>
+    ${rows}
+    ${owner ? `<div class="btns" style="margin-top:12px"><button class="btn" data-team="invite">${ic('plus')}Пригласить администратора</button>
+      <button class="btn" data-team="transfer">Передать фирму</button></div>`
+      : '<p class="small" style="margin-top:10px">Платить, продлевать и приглашать может владелец.</p>'}</section>`;
+}
+
 function pageSet() {
   const f = D.f, acc = D.a || ['', ''];
   return `<div class="page-h"><div><h1>Настройки</h1><p class="lead">Данные фирмы и программа.</p></div></div>
     ${f ? `<section class="card"><div class="card-t" style="margin-bottom:12px">Фирма</div>
+      ${f.r === 'admin' ? `<dl class="kv"><dt>Название</dt><dd>${esc(f.n)}</dd><dt>ИНН</dt><dd>${esc(f.i || '—')}</dd></dl>
+        <p class="small" style="margin-top:8px">Название и ИНН меняет владелец фирмы.</p></section>` : `
       <div class="field"><label>Название — в кабинете и в документах</label><div class="inrow"><input id="setName" value="${esc(f.n)}" maxlength="40">
         <button class="btn" id="saveName">Сохранить</button></div><div class="note" id="nameNote"></div></div>
       <div class="field" style="margin:0"><label>ИНН — для договора и счёта</label><div class="inrow"><input id="setInn" value="${esc(f.i)}" inputmode="numeric" maxlength="9" placeholder="9 цифр">
-        <button class="btn" id="saveInn">Сохранить</button></div><div class="note" id="innNote"></div></div></section>`
+        <button class="btn" id="saveInn">Сохранить</button></div><div class="note" id="innNote"></div></div></section>`}`
       : `<section class="card"><div class="card-t">Фирма</div><p class="lead">Название и ИНН появятся после оформления подписки.</p>
         <div class="btns"><button class="btn pri" data-bot="f-buy">${ic('plus')}Оформить подписку</button></div></section>`}
-    <section class="card"><div class="card-t" style="margin-bottom:10px">Управляет подпиской</div>
+    ${f && f.tm ? teamCard(f) : `<section class="card"><div class="card-t" style="margin-bottom:10px">Управляет подпиской</div>
       <dl class="kv"><dt>Telegram</dt><dd>${esc(acc[0] || '—')}${acc[1] ? ' · @' + esc(acc[1]) : ''}</dd>
-      <dt>Подписка</dt><dd>${f && f.u ? 'до ' + ru(parseISO(f.u)) : '—'}</dd></dl></section>
+      <dt>Подписка</dt><dd>${f && f.u ? 'до ' + ru(parseISO(f.u)) : '—'}</dd></dl></section>`}
     <section class="card"><div class="card-t" style="margin-bottom:10px">Программа</div>
       <dl class="kv"><dt>Вставить ключ</dt><dd>«Ещё» → «Ключ и подписка…» или окно активации при запуске</dd>
       <dt>Данные программы</dt><dd>Хранятся на компьютере; копия — «Ещё» → «Копия данных»</dd></dl>
       <div class="btns"><button class="btn" data-dl>${ic('dl')}Скачать программу</button>
         <button class="btn" data-sup>Написать в поддержку</button></div></section>
-    <footer>Данные на ${esc(D.t || '')}. Чтобы обновить — закройте кабинет и откройте «🔑 Кабинет» снова.</footer>`;
+    <footer>Данные на ${esc(D.t || '')}${live() ? ` · <button class="link-btn" data-refresh>${ic('renew')}Обновить</button>` : '. Чтобы обновить — закройте кабинет и откройте его снова кнопкой 🔑.'}</footer>`;
 }
 
 function render() {
-  D = readData() || { m: [], b: '' };
+  if (!SYNCED) D = readData() || D || { m: [], b: '' };
   D.m = D.m || [];
+  document.body.classList.toggle('role-admin', !!(D.f && D.f.r === 'admin'));
   document.getElementById('firmName').textContent = (D.f && D.f.n) || D.n || 'не оформлена';
   if (!PAGES.some(p => p[0] === PAGE)) PAGE = 'home';
   nav();
@@ -537,6 +623,20 @@ function bind(app) {
   document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   app.querySelectorAll('[data-bot]').forEach(b => b.onclick = (e) => { e.stopPropagation(); toBot(b.dataset.bot); });
+  app.querySelectorAll('[data-refresh]').forEach(b => b.onclick = () => refresh());
+  app.querySelectorAll('[data-team]').forEach(b => b.onclick = () => teamLink(b.dataset.team));
+  app.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => {
+    if (!live()) return toBot('f-team');
+    if (await ask(`Убрать ${b.dataset.name || 'администратора'} из управляющих? Компьютеры и ключи не изменятся.`)) act('tdel', b.dataset.tdel, 'f-team');
+  });
+  app.querySelectorAll('[data-plans]').forEach(b => b.onclick = (e) => { e.stopPropagation();
+    const c = b.dataset.plans; if (!live()) return toBot('f-plan-' + c); PLANPICK = PLANPICK === c ? '' : c; render(); });
+  app.querySelectorAll('[data-act]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation();
+    const a = b.dataset.act, c = b.dataset.code;
+    if (a === 'off' && live() && !(await ask(`Отключить «${b.dataset.name}»? Его ключ перестанет действовать, место освободится.`))) return;
+    act(a, a === 'plan' ? c + '-' + b.dataset.plan : c, a === 'plan' ? 'f-plan-' + c : `f-${a}-${c}`);
+  });
   app.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => openUrl(DOWNLOAD));
   app.querySelectorAll('[data-sup]').forEach(b => b.onclick = () => openUrl(SUPPORT));
   app.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => { e.stopPropagation(); copy(D.m[b.dataset.copy].k); });
@@ -571,7 +671,7 @@ function bindSettings() {
     if (!v) { note.textContent = 'Введите название.'; return; }
     if (nb > 42) { note.textContent = 'Слишком длинно — до 42 знаков.'; return; }
     if (v === D.f.n) { note.textContent = 'Название не изменилось.'; return; }
-    toBot('f-name-' + b64url(nameBytes(v)));
+    act('name', v, 'f-name-' + b64url(nameBytes(v)));
   };
   if (i) {
     i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 9); };
@@ -579,14 +679,16 @@ function bindSettings() {
       const note = document.getElementById('innNote');
       if (!/^\d{9}$/.test(i.value)) { note.textContent = 'ИНН — 9 цифр.'; return; }
       if (i.value === D.f.i) { note.textContent = 'ИНН не изменился.'; return; }
-      toBot('f-inn-' + i.value);
+      act('inn', i.value, 'f-inn-' + i.value);
     };
   }
 }
 
 document.getElementById('sup').onclick = () => openUrl(SUPPORT);
 render();
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { SYNCED = false; render(); });
+refresh(true);  // сразу показали снимок из адреса — теперь тихо подтягиваем свежие данные
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
 
 // На телефоне (разделы вкладками сверху) разделы листаются свайпом влево/вправо.
 (function swipe() {
