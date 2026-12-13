@@ -396,7 +396,7 @@ function pageHome() {
       <p class="lead">Ключи программы «Zakazko» — заказы сетей в Smartup и ТТН в Didox.</p></div></div>
       ${attention()}
       <section class="card"><div class="card-h"><div class="card-t">Подписка для фирмы</div><span class="chip">не оформлена</span></div>
-        <div>Фирма выбирает, сколько компьютеров каждой подписки нужно, оплачивает все сразу — картой или по счёту — и сама подключает компьютеры сотрудников.</div>
+        <div>Фирма выбирает, сколько компьютеров каждой подписки нужно, оплачивает все сразу — картой или по договору — и сама подключает компьютеры сотрудников.</div>
         <ol class="steps"><li><b>Скачайте программу</b> и запустите — 14 дней бесплатно</li><li><b>Оформите подписку</b>: места и срок</li>
           <li><b>Подключите компьютеры</b>: код из программы → ключ сразу</li></ol>
         <div class="btns"><button class="btn pri" data-bot="f-buy">${ic('plus')}Оформить подписку</button>
@@ -493,19 +493,19 @@ function pagePay() {
       ${D.f ? `<div class="btns" style="margin:0"><button class="btn pri" data-bot="f-renew">${ic('renew')}Продлить</button>${D.f.u && daysLeft(D.f.u) > 0 ? `<button class="btn" data-bot="f-add">${ic('plus')}Докупить места</button>` : ''}</div>`
         : `<button class="btn pri" data-bot="f-buy">${ic('plus')}Оформить подписку</button>`}</div>
     ${rows ? `<div class="list pay"><div class="lh"><div>Дата</div><div>Что оплачено</div><div>Сумма</div><div>Способ</div><div>Статус</div></div>${rows}</div>`
-      : '<div class="empty"><b>Оплат пока нет</b>Здесь появятся оплаты подписки — картой и по счёту.</div>'}
+      : '<div class="empty"><b>Оплат пока нет</b>Здесь появятся оплаты подписки — картой и по договору.</div>'}
     <section class="card" style="margin-top:14px"><div class="card-t">Способы оплаты</div>
       <dl class="kv" style="margin:10px 0 0"><dt>💳 Картой</dt><dd>Перевод на карту и скриншот в чат — ключи и места откроются после проверки.</dd>
-      <dt>🧾 По счёту</dt><dd>Счёт на фирму по ИНН${D.f && D.f.i ? ' ' + esc(D.f.i) : ''} — перечисление с расчётного счёта. Места откроются, когда оплата поступит.</dd></dl></section>`;
+      <dt>🧾 По договору</dt><dd>Перечисление с расчётного счёта фирмы — по договору. Напишите в поддержку, подготовим договор и счёт. Места откроются, когда оплата поступит.</dd></dl></section>`;
 }
 
 function pageSet() {
   const f = D.f, acc = D.a || ['', ''];
   return `<div class="page-h"><div><h1>Настройки</h1><p class="lead">Данные фирмы и программа.</p></div></div>
     ${f ? `<section class="card"><div class="card-t" style="margin-bottom:12px">Фирма</div>
-      <div class="field"><label>Название — в кабинете и в счетах</label><div class="inrow"><input id="setName" value="${esc(f.n)}" maxlength="40">
+      <div class="field"><label>Название — в кабинете и в документах</label><div class="inrow"><input id="setName" value="${esc(f.n)}" maxlength="40">
         <button class="btn" id="saveName">Сохранить</button></div><div class="note" id="nameNote"></div></div>
-      <div class="field" style="margin:0"><label>ИНН — для счёта на перечисление</label><div class="inrow"><input id="setInn" value="${esc(f.i)}" inputmode="numeric" maxlength="9" placeholder="9 цифр">
+      <div class="field" style="margin:0"><label>ИНН — для договора и счёта</label><div class="inrow"><input id="setInn" value="${esc(f.i)}" inputmode="numeric" maxlength="9" placeholder="9 цифр">
         <button class="btn" id="saveInn">Сохранить</button></div><div class="note" id="innNote"></div></div></section>`
       : `<section class="card"><div class="card-t">Фирма</div><p class="lead">Название и ИНН появятся после оформления подписки.</p>
         <div class="btns"><button class="btn pri" data-bot="f-buy">${ic('plus')}Оформить подписку</button></div></section>`}
